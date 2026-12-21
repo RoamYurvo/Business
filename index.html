@@ -2,64 +2,79 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Ларёк — автозапчасти</title>
+<title>Ларёк: Кризис и рост</title>
 <style>
-  body { font-family: Arial, sans-serif; background:#1e2229; color:#e8e8e8; margin:0; padding:16px; }
-  h1 { margin:0 0 4px; font-size:22px; }
-  .top { display:flex; gap:24px; flex-wrap:wrap; background:#2a2f38; padding:12px 16px; border-radius:8px; margin-bottom:14px; }
-  .top b { color:#ffd54f; }
-  table { border-collapse:collapse; width:100%; background:#2a2f38; border-radius:8px; overflow:hidden; }
-  th, td { padding:6px 8px; text-align:center; border-bottom:1px solid #3a404a; font-size:14px; }
+  body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#1e2229; color:#e8e8e8; margin:0; padding:16px; }
+  h1 { margin:0 0 4px; font-size:24px; color:#ffd54f; }
+  .top { display:flex; gap:20px; flex-wrap:wrap; background:#2a2f38; padding:12px 16px; border-radius:8px; margin-bottom:14px; }
+  .stat { flex:1; min-width:140px; padding:4px 0; }
+  .stat b { color:#ffd54f; font-weight:normal; }
+  table { border-collapse:collapse; width:100%; background:#2a2f38; border-radius:8px; overflow:hidden; margin-top:10px; }
+  th, td { padding:8px 10px; text-align:center; border-bottom:1px solid #3a404a; font-size:13px; }
   th { background:#343b46; }
   td input { width:60px; background:#1e2229; color:#fff; border:1px solid #4a5260; border-radius:4px; padding:3px; text-align:center; }
-  button { background:#3d5afe; color:#fff; border:none; border-radius:5px; padding:6px 12px; cursor:pointer; font-size:13px; }
+  button { background:#3d5afe; color:#fff; border:none; border-radius:5px; padding:8px 14px; cursor:pointer; font-size:14px; transition:0.2s; }
   button:hover { background:#546cff; }
-  button:disabled { background:#555; cursor:not-allowed; }
-  .endday { background:#43a047; font-size:16px; padding:10px 24px; margin:14px 0; }
-  .endday:hover { background:#4caf50; }
-  .small { color:#9aa4b0; font-size:12px; }
-  #log { background:#2a2f38; border-radius:8px; padding:10px 14px; font-size:13px; max-height:220px; overflow-y:auto; }
-  #log div { padding:2px 0; border-bottom:1px dashed #3a404a; }
-  .row { display:flex; gap:16px; flex-wrap:wrap; margin:10px 0; }
-  .panel { background:#2a2f38; border-radius:8px; padding:10px 14px; }
+  button:disabled { background:#444; cursor:not-allowed; opacity:0.6; }
+  .endday { background:#43a047; font-size:16px; padding:12px 24px; width:100%; max-width:300px; margin:15px 0; }
+  .panel { background:#2a2f38; border-radius:8px; padding:12px; margin-bottom:15px; }
+  .panel h3 { margin:0 0 10px 0; color:#aaa; }
+  #log { background:#111; border-radius:8px; padding:10px 14px; font-size:13px; max-height:250px; overflow-y:auto; border:1px solid #333; }
+  #log div { padding:4px 0; border-bottom:1px dashed #333; display:flex; justify-content:space-between; align-items:center; }
+  .log-msg { flex:1; }
+  .log-day { color:#888; font-size:11px; margin-right:10px; }
   .minus { color:#ff8a80; }
   .plus { color:#a5d6a7; }
+  .warning { color:#ffcc00; font-weight:bold; }
+  .locked { opacity:0.5; pointer-events:none; }
 </style>
 </head>
 <body>
 
-<h1>🏪 Ларёк «Запчасти у Саныча»</h1>
+<h1>🏪 Ларёк «Запчасти у Саныча»: Режим выживания</h1>
 
 <div class="top" id="topbar"></div>
 
-<h3>Каталог</h3>
-<table id="catalog"></table>
-<div class="small">Заказ приходит на следующий день. Цена выше рыночной — спрос падает, ниже — растёт.</div>
-
-<div class="row">
-  <div class="panel">
-    <b>Персонал и развитие</b><br><br>
-    <button onclick="hire('seller')">Нанять продавца (25 000 ₽)</button>
-    <span id="sellers"></span><br><br>
-    <button onclick="hire('keeper')">Нанять кладовщика (20 000 ₽)</button>
-    <span id="keepers"></span><br><br>
-    <button onclick="expand()">Расширить на 2 м² (40 000 ₽)</button>
-    <span id="area"></span><br><br>
-    <button onclick="hire('branch')" disabled>Филиал — скоро…</button>
+<div style="display:flex; gap:15px;">
+  <div class="panel" style="flex:1;">
+    <h3>Каталог и управление</h3>
+    <table id="catalog"></table>
+    <div id="control-hint" class="warning small" style="margin-top:8px;"></div>
   </div>
-  <div class="panel">
-    <b>Реклама</b><br><br>
-    <label>Бюджет на день: <input id="ads" type="number" value="0" min="0" step="500" style="width:80px"> ₽</label>
-    <div class="small">До 15 000 ₽/день даёт заметный приток клиентов.</div>
+  
+  <div class="panel" style="flex:0 0 350px;">
+    <h3>Развитие</h3>
+    
+    <div style="margin-bottom:12px;">
+      <b>Персонал</b>
+      <br><br>
+      <button onclick="hire('seller')" id="btn-seller">Нанять продавца (25 000 ₽)</button>
+      <div id="sellers-info" style="color:#aaa; margin-top:4px;"></div>
+      <hr style="border:0; border-top:1px solid #333; margin:8px 0;">
+      <button onclick="hire('keeper')" id="btn-keeper">Нанять кладовщика (20 000 ₽)</button>
+      <div id="keepers-info" style="color:#aaa; margin-top:4px;"></div>
+    </div>
+
+    <div style="margin-bottom:12px;">
+      <b>Площади и реклама</b>
+      <br><br>
+      <button onclick="expand()" id="btn-expand">Расширить ларёк (+2 м², 40 000 ₽)</button>
+      <div id="area-info" style="color:#aaa; margin-top:4px;"></div>
+      <hr style="border:0; border-top:1px solid #333; margin:8px 0;">
+      <label style="display:block; margin-bottom:4px;">Реклама (бюджет на день):</label>
+      <input id="ads" type="number" value="0" min="0" step="500" style="width:100%; padding:6px; background:#333; color:#fff; border:1px solid #555; border-radius:4px;">
+      <div style="font-size:11px; color:#888; margin-top:4px;">Макс. эффективность при 15 000 ₽. Даёт +50% к спросу.</div>
+    </div>
   </div>
 </div>
 
-<button class="endday" onclick="endDay()">☀️ Завершить день</button>
+<button class="endday" onclick="endDay()">☀️ Завершить день (и получить выручку)</button>
 
-<h3>Журнал</h3>
+<h3>Журнал событий</h3>
 <div id="log"></div>
 
 <script>
+// --- НАСТРОЙКИ ИГРЫ ---
 const CATS = [
   { name:'Детали подвески',      buy:1200, market:1800, demand:6,  vol:2.0 },
   { name:'Детали ДВС',           buy:2500, market:3800, demand:4,  vol:2.5 },
@@ -74,112 +89,174 @@ const CATS = [
 let S = {
   money: 250000, day: 1, area: 6,
   sellers: 0, keepers: 0, adsSpend: 0,
+  // Состояние товаров: stock (на складе), pending (в пути), price (моя цена), order (заказываю сегодня)
   cats: CATS.map(c => ({ ...c, stock: 0, price: c.market, order: 0 }))
 };
-const RENT_PER_M2 = 300, TAX = 0.06;
+
+const RENT_PER_M2 = 400; // Повысили аренду, чтобы давило
+const TAX = 0.06;
 
 function fmt(n){ return Math.round(n).toLocaleString('ru-RU'); }
 
-function capacityVol(){ return S.area * 25 + S.keepers * 50; }
-function usedVol(){ return S.cats.reduce((s,c)=> s + c.stock * c.vol, 0); }
-function maxOrder(){ return S.keepers > 0 ? 200 : 50; }
-function serviceCap(){ return 20 + S.sellers * 35; }
+// --- ЛОГИКА ИГРЫ ---
+
+function capacityVol(){ 
+  return S.area * 25 + S.keepers * 50; 
+}
+function usedVol(){ 
+  return S.cats.reduce((s,c)=> s + c.stock * c.vol, 0); 
+}
+// Лимит заказа зависит от кладовщика. Без него — только мелкие партии.
+function maxOrder(){ 
+  return S.keepers > 0 ? 200 : 50; 
+}
+// Пропускная способность зависит от продавца. Без него ты вообще ничего не продашь.
+function serviceCap(){ 
+  if (S.sellers === 0) return 0;
+  return 20 + S.sellers * 35; 
+}
+
+// Проверка доступности действий
+function checkControls() {
+  const sellerBtn = document.getElementById('btn-seller');
+  const keeperBtn = document.getElementById('btn-keeper');
+  const expandBtn = document.getElementById('btn-expand');
+  
+  sellerBtn.disabled = S.money < 25000;
+  keeperBtn.disabled = S.money < 20000;
+  expandBtn.disabled = S.money < 40000;
+
+  // Если нет продавца, блокируем управление ценами и заказами
+  const inputs = document.querySelectorAll('#catalog input');
+  inputs.forEach(inp => {
+    if (inp.type === 'number') { // цена или заказ
+      inp.disabled = S.sellers === 0;
+      inp.style.opacity = S.sellers === 0 ? '0.5' : '1';
+    }
+  });
+  
+  document.getElementById('control-hint').innerText = S.sellers === 0 
+    ? "⚠️ Без продавца вы не можете управлять ценами и делать заказы. Бизнес стоит!" 
+    : "✅ Продавец на месте. Управляйте ценами и ассортиментом.";
+}
 
 function hire(kind){
-  if (kind === 'seller' && S.money >= 25000){ S.money -= 25000; S.sellers++; log('Нанят продавец.'); }
-  if (kind === 'keeper' && S.money >= 20000){ S.money -= 20000; S.keepers++; log('Нанят кладовщик.'); }
-  if (kind === 'branch'){ /* потом */ }
-  render();
+  if (kind === 'seller' && S.money >= 25000){ 
+    S.money -= 25000; 
+    S.sellers++; 
+    log('🎉 Нанят первый продавец! Теперь вы можете управлять бизнесом.'); 
+  }
+  if (kind === 'keeper' && S.money >= 20000){ 
+    S.money -= 20000; 
+    S.keepers++; 
+    log('📦 Нанят кладовщик! Лимит заказа увеличен до 200 ед., склад расширен.'); 
+  }
+  save(); render();
 }
 
 function expand(){
-  if (S.money >= 40000){ S.money -= 40000; S.area += 2; log('Площадь расширена до ' + S.area + ' м².'); render(); }
+  if (S.money >= 40000){ 
+    S.money -= 40000; 
+    S.area += 2; 
+    log('🏗 Площадь ларька увеличена до ' + S.area + ' м². Аренда выросла.'); 
+    save(); render(); 
+  }
 }
 
 function confirmOrders(){
+  // Эта кнопка теперь просто подтверждает ввод в ячейках, если есть продавец
+  if (S.sellers === 0) {
+    log('<span class="minus">Вы не можете оформить заказ без продавца!</span>');
+    return;
+  }
+
   const cap = capacityVol() - usedVol();
-  let total = 0, ordered = 0;
+  let totalCost = 0;
+  let orderedVolume = 0;
+
   S.cats.forEach(c => {
     let q = Math.max(0, Math.floor(c.order || 0));
+    // Ограничение на размер партии без кладовщика
     if (q > maxOrder()) q = maxOrder();
-    ordered += q * c.vol;
-    total += q * c.buy;
+    
+    orderedVolume += q * c.vol;
+    totalCost += q * c.buy;
     c.pending = (c.pending || 0) + q;
-    c.order = 0;
+    c.order = 0; // сброс поля ввода
   });
-  if (ordered > cap) { log('<span class="minus">Не хватает места на складе — заказ не оформлен!</span>'); S.cats.forEach(c => c.pending = c.pending || 0); render(); return; }
-  if (total > S.money) { log('<span class="minus">Не хватает денег на заказ!</span>'); S.cats.forEach(c => c.pending = c.pending || 0); render(); return; }
-  S.money -= total;
-  if (total > 0) log('Оформлен заказ на ' + fmt(total) + ' ₽. Товар придёт завтра.');
+
+  if (orderedVolume > cap) { 
+    log('<span class="minus">Не хватает места на складе! Освободите место или расширьте площадь.</span>'); 
+    // Отменяем заказ, возвращаем pending обратно в order для корректировки
+    S.cats.forEach(c => { c.order = c.pending; c.pending = 0; });
+    render(); 
+    return; 
+  }
+  
+  if (totalCost > S.money) { 
+    log('<span class="minus">Недостаточно денег на закупку!</span>'); 
+    S.cats.forEach(c => { c.order = c.pending; c.pending = 0; });
+    render();
+    return; 
+  }
+
+  S.money -= totalCost;
+  if (totalCost > 0) log('📦 Заказ оформлен на ' + fmt(totalCost) + ' ₽. Товар придёт завтра.');
   render();
 }
 
 function endDay(){
-  confirmOrders(); // заказы, оформленные сегодня, приходят сегодня же к вечеру — упрощение
-  let revenue = 0, soldUnits = 0, cap = serviceCap();
-  const breadth = S.cats.filter(c => c.stock > 0).length;
-  const assortmentMult = 1 + breadth * 0.03;
-  const adsMult = 1 + Math.min(1, S.adsSpend / 15000) * 0.5;
+  // 1. Обработка заказов (приход товара)
+  S.cats.forEach(c => {
+    c.stock += (c.pending || 0);
+    c.pending = 0;
+  });
+
+  // 2. Продажи
+  let revenue = 0;
+  let soldUnits = 0;
+  const maxSales = serviceCap(); // Лимит продаж за день
+  
+  // Бафф от рекламы
+  const adsMult = 1 + Math.min(1, S.adsSpend / 15000) * 0.8;
 
   S.cats.forEach(c => {
+    // Механика цены: если цена ниже рынка -> спрос растёт, если выше -> падает
     const r = c.price / c.market;
-    let priceMult = r <= 1 ? 1.3 - 0.3 * r : Math.max(0, 2 - r);
-    const noise = 0.8 + Math.random() * 0.4;
-    let demand = c.demand * priceMult * assortmentMult * adsMult * noise;
-    const sold = Math.min(Math.floor(demand), c.stock, Math.max(0, cap - soldUnits));
-    c.stock -= sold; soldUnits += sold;
+    // Формула эластичности спроса
+    let priceMult = r <= 1 ? 1.5 - 0.5 * r : Math.max(0, 2.5 - r);
+    
+    // Случайность рынка
+    const noise = 0.7 + Math.random() * 0.6;
+    
+    let demand = c.demand * priceMult * adsMult * noise;
+    
+    // Продаём столько, сколько можем (лимит продавца) и сколько есть
+    const sold = Math.min(Math.floor(demand), c.stock, Math.max(0, maxSales - soldUnits));
+    
+    c.stock -= sold; 
+    soldUnits += sold;
     revenue += sold * c.price;
-    if (sold > 0) log(c.name + ': продано ' + sold + ' шт. по ' + fmt(c.price) + ' ₽ (+' + fmt(sold * c.price) + ' ₽).');
-    c.pending = c.pending || 0;
-    c.stock += c.pending; c.pending = 0;
+    
+    if (sold > 0) {
+      log(c.name + ': продано ' + sold + ' шт. по ' + fmt(c.price) + ' ₽ (+' + fmt(sold * c.price) + ' ₽).');
+    }
   });
 
-  const ads = S.adsSpend; S.adsSpend = document.getElementById('ads').valueAsNumber || 0;
+  // 3. Расходы
   const rent = S.area * RENT_PER_M2;
-  const salaries = S.sellers * 1500 + S.keepers * 1200;
+  const salaries = (S.sellers * 1500) + (S.keepers * 1200);
   const tax = revenue * TAX;
-  const profit = revenue - rent - salaries - ads - tax;
+  const profit = revenue - rent - salaries - S.adsSpend - tax;
+  
   S.money += profit;
   S.day++;
-  log('<b>— День завершён. Выручка: ' + fmt(revenue) + ' ₽, аренда: −' + fmt(rent) + ', зарплаты: −' + fmt(salaries) +
-      ', реклама: −' + fmt(ads) + ', налог: −' + fmt(tax) + '. <span class="' + (profit>=0?'plus':'minus') + '">Итог: ' + (profit>=0?'+':'−') + fmt(Math.abs(profit)) + ' ₽</span></b>');
-  if (S.money < 0) log('<span class="minus">Долги! Если деньги уйдут в минус — объявим банкротство (потом придумаем, как красиво).</span>');
-  save(); render();
-}
-
-function log(msg){
-  const el = document.getElementById('log');
-  const d = document.createElement('div');
-  d.innerHTML = 'День ' + (S.day) + ': ' + msg;
-  el.prepend(d);
-}
-
-function save(){ localStorage.setItem('larekSave', JSON.stringify(S)); }
-function load(){ const s = localStorage.getItem('larekSave'); if (s) S = JSON.parse(s); }
-
-function render(){
-  document.getElementById('topbar').innerHTML =
-    '<div>День: <b>' + S.day + '</b></div>' +
-    '<div>Деньги: <b>' + fmt(S.money) + ' ₽</b></div>' +
-    '<div>Площадь: <b>' + S.area + ' м²</b></div>' +
-    '<div>Склад: <b>' + Math.round(usedVol()) + ' / ' + capacityVol() + '</b> объём</div>' +
-    '<div>Можем обслужить: <b>' + serviceCap() + ' продаж/день</b></div>';
-
-  let h = '<tr><th>Товар</th><th>На складе</th><th>В пути</th><th>Закупка</th><th>Рыночная цена</th><th>Моя цена</th><th>Заказать</th><th></th></tr>';
-  S.cats.forEach((c, i) => {
-    h += '<tr><td>' + c.name + '</td><td>' + c.stock + '</td><td>' + (c.pending||0) + '</td><td>' + c.buy + ' ₽</td><td>' + c.market + ' ₽</td>' +
-         '<td><input type="number" value="' + c.price + '" onchange="S.cats[' + i + '].price=this.valueAsNumber; save()"></td>' +
-         '<td><input type="number" value="' + (c.order||0) + '" onchange="S.cats[' + i + '].order=this.valueAsNumber"></td>' +
-         '<td><button onclick="confirmOrders()">Заказать</button></td></tr>';
-  });
-  document.getElementById('catalog').innerHTML = h;
-  document.getElementById('sellers').textContent = ' — ' + S.sellers + ' (1500 ₽/день)';
-  document.getElementById('keepers').textContent = ' — ' + S.keepers + ' (1200 ₽/день, +50 объёма, крупные партии)';
-  document.getElementById('area').textContent = ' — ' + S.area + ' м² (аренда ' + fmt(S.area*RENT_PER_M2) + ' ₽/день)';
-}
-
-window.addEventListener('beforeunload', save);
-load(); render();
-</script>
-</body>
-</html>
+  
+  log('<b>--- ДЕНЬ ЗАВЕРШЁН ---</b>');
+  log('Выручка: ' + fmt(revenue) + ' ₽');
+  log('Расходы: Аренда −' + fmt(rent) + ', ЗП −' + fmt(salaries) + ', Реклама −' + fmt(S.adsSpend) + ', Налог −' + fmt(tax));
+  
+  if (profit >= 0) {
+    log('<span class="plus">Прибыль: +' + fmt(profit) + ' ₽</span>');
+  } else {
+    log('<span class="minus">Убыток: −' + fmt(Math.abs(profit)) + ' ₽</span>');
