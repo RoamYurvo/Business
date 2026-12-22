@@ -49,6 +49,7 @@
 
   <div class="panel">
     <b>Каталог и закупки</b>
+    <div id="pricebar" style="margin-bottom:10px;"></div>
     <table id="cat"></table>
     <div style="display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap;">
       Поставщик: <select id="sup" onchange="S.sup=+this.value; save(); render();"></select>
@@ -253,6 +254,15 @@ function fillCart() {
   } else {
     log('⚠️ Вчера продаж не было — наполнять нечего.');
   }
+  save(); render();
+}
+function applyPricePct() {
+  const pct = Math.max(-50, Math.min(200, document.getElementById('pricePct').valueAsNumber || 0));
+  S.pricePct = pct;
+  S.cats.forEach((c, i) => {
+    c.price = Math.max(1, Math.round(ITEMS[i].m * (1 + pct / 100)));
+  });
+  log('🏷 Цены всех товаров установлены на уровне ' + (pct >= 0 ? '+' : '') + pct + '% от рыночных.');
   save(); render();
 }
 
@@ -530,6 +540,9 @@ function renderGame() {
 
   document.getElementById('sup').innerHTML = SUP.map((s, i) =>
     '<option value="' + i + '"' + (i === S.sup ? ' selected' : '') + '>' + s.n + '</option>').join('');
+    document.getElementById('pricebar').innerHTML =
+    'Установить цены: <input type="number" id="pricePct" step="5" value="' + (S.pricePct || 0) + '"> % от рынка ' +
+    '<button class="buy" onclick="applyPricePct()">🏷 Применить ко всем</button>';
 
   let h = '<tr><th>Товар</th><th>Объём/шт</th><th>Продано вчера</th><th>Склад</th><th>В пути</th><th>Закупка</th><th>Рынок</th><th>Моя цена</th><th>Маржа</th><th>В корзину</th></tr>';
   S.cats.forEach((c, i) => {
