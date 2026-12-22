@@ -8,6 +8,9 @@
     h1 { font-size: 22px; color: #ffd54f; margin: 0 0 8px; }
     h3 { color: #aaa; margin: 14px 0 6px; }
     .top { display: flex; gap: 18px; flex-wrap: wrap; background: #2a2f38; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+    .tabs button { background: #2a2f38; color: #9aa4b0; }
+    .tabs button.act { background: #3d5afe; color: #fff; }
     table { border-collapse: collapse; width: 100%; background: #2a2f38; border-radius: 8px; overflow: hidden; }
     th, td { padding: 5px 7px; text-align: center; border-bottom: 1px solid #3a404a; font-size: 13px; }
     th { background: #343b46; }
@@ -32,30 +35,46 @@
 <body>
 
 <h1>🏪 Автозапчасти: Бизнес-симулятор</h1>
-<div class="top" id="top"></div>
 
-<div class="panel">
-  <b>Каталог и закупки</b>
-  <table id="cat"></table>
-  <div style="display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap;">
-    Поставщик: <select id="sup" onchange="S.sup=+this.value; save(); render();"></select>
-    <span id="cartinfo" class="gold"></span>
-    <button class="buy" onclick="placeOrder()">🛒 Оформить заказ</button>
-  </div>
+<div class="tabs">
+  <button id="tab-game" class="act" onclick="showTab('game')">Игра</button>
+  <button id="tab-rep" onclick="showTab('reports')">Отчёты</button>
 </div>
 
-<div id="events"></div>
-<div class="panel" id="dev"></div>
+<div id="page-game">
+  <div class="top" id="top"></div>
 
-<button class="ok" style="font-size:16px; padding:12px 24px;" onclick="endDay()">Завершить день</button>
+  <div class="panel">
+    <b>Каталог и закупки</b>
+    <table id="cat"></table>
+    <div style="display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap;">
+      Поставщик: <select id="sup" onchange="S.sup=+this.value; save(); render();"></select>
+      <span id="cartinfo" class="gold"></span>
+      <button class="buy" onclick="placeOrder()">🛒 Оформить заказ</button>
+    </div>
+  </div>
 
-<h3>Журнал</h3>
-<div id="log"></div>
+  <div id="events"></div>
+  <div class="panel" id="dev"></div>
+
+  <button class="ok" style="font-size:16px; padding:12px 24px;" onclick="endDay()">Завершить день</button>
+
+  <h3>Журнал</h3>
+  <div id="log"></div>
+</div>
+
+<div id="page-rep" style="display:none;">
+  <div class="panel">
+    <b>Отчёт по дням</b>
+    <table id="reptab"></table>
+    <div id="repsum" style="margin-top:12px; font-size:13px;"></div>
+    <div class="small" style="margin-top:8px;">Прибыль считается по начислению: выручка минус все расходы дня, включая оплату закупок и вложения в развитие.</div>
+  </div>
+</div>
 
 <script>
 // ---------------------------------------------------------
 // 📦 НАСТРОЙКИ ТОВАРОВ — МЕНЯЙ ТОЛЬКО ЗДЕСЬ
-// n — название, b — закупка, m — рыночная цена, v — объём на складе, d — базовый спрос, c — категория
 // ---------------------------------------------------------
 const ITEMS = [
   { n: 'Масляный фильтр',            b: 200,  m: 400,  v: 0.1,  d: 9,   c: 'care' },
@@ -88,9 +107,11 @@ const SUP = [
 // ---------------------------------------------------------
 let S = {
   money: 250000, debt: 0, day: 0, area: 6,
-  sellers: 0, keepers: 0, rep: 20, sup: 1, ads: 0,
+  sellers: 0, keepers: 0, rep: 20, sup: 1, ads: 0, tab: 'game',
   cats: ITEMS.map(c => ({ stock: 0, price: c.m, m: c.m, pend: [], soldYesterday: 0 })),
-  cart: {}, co: [], ws: null
+  cart: {}, co: [], ws: null,
+  history: [],
+  revAcc: 0, purAcc: 0, hireAcc: 0, expAcc: 0
 };
 
 const fmt = n => Math.round(n).toLocaleString('ru-RU');
@@ -134,6 +155,7 @@ function acceptCo(ix) {
   if (S.cats[o.i].stock >= o.q) {
     S.cats[o.i].stock -= o.q;
     S.money += o.q * o.pr;
+    S.revAcc += o.q * o.pr;
     S.rep = Math.min(100, S.rep + 2);
     log('🤝 Продали клиенту со склада: ' + it.n + ' ×' + o.q + ' за ' + fmt(o.q * o.pr) + ' ₽');
     S.co.splice(ix, 1); save(); render(); return;
@@ -145,6 +167,7 @@ function acceptCo(ix) {
   const cost = Math.round(o.q * it.b * SUP[sup].k);
   const dep = Math.round(o.q * o.pr * 0.3);
   S.money += dep - cost;
+  S.purAcc += cost;
   S.cats[o.i].pend.push({ q: o.q, d: SUP[sup].d });
   o.st = 'wait'; o.dep = dep;
   log('🤝 Предзаказ принят. Депозит +' + fmt(dep) + ' ₽, закупка «' + SUP[sup].n + '» за ' + fmt(cost) + ' ₽.');
@@ -157,8 +180,9 @@ function acceptWs() {
   const w = S.ws;
   if (S.cats[w.i].stock >= w.q) {
     S.cats[w.i].stock -= w.q;
-    S.money += w.q * w.pr;
-    log('📦 Опт: продали ' + ITEMS[w.i].n + ' ×' + w.q + ' за ' + fmt(w.q * w.pr) + ' ₽');
+    const t = w.q * w.pr;
+    S.money += t; S.revAcc += t;
+    log('📦 Опт: продали ' + ITEMS[w.i].n + ' ×' + w.q + ' за ' + fmt(t) + ' ₽');
     S.ws = null; save(); render();
   } else log('⚠️ На складе меньше, чем хочет оптовик.');
 }
@@ -178,6 +202,7 @@ function placeOrder() {
   if (vol > capV() - usedV()) { log('<span class="minus">Не хватит места: нужно ' + Math.round(vol) + ' ед., свободно ' + Math.floor(capV() - usedV()) + '.</span>'); return; }
   if (cost > S.money) { log('<span class="minus">Не хватает денег: нужно ' + fmt(cost) + ', есть ' + fmt(S.money) + '.</span>'); return; }
   S.money -= cost;
+  S.purAcc += cost;
   for (const k in tmp) S.cats[k].pend.push({ q: tmp[k], d: sup.d });
   S.cart = {};
   log('📦 Заказ у «' + sup.n + '» на ' + fmt(cost) + ' ₽ — придёт через ' + sup.d + ' дн.');
@@ -185,13 +210,13 @@ function placeOrder() {
 }
 
 function hire(k) {
-  if (k === 'seller' && S.money >= 25000) { S.money -= 25000; S.sellers++; log('🧑‍💼 Нанят продавец: +30 продаж/день.'); }
-  if (k === 'keeper' && S.money >= 20000) { S.money -= 20000; S.keepers++; log('📦 Нанят кладовщик: +60 объёма, партии до 200.'); }
+  if (k === 'seller' && S.money >= 25000) { S.money -= 25000; S.sellers++; S.hireAcc += 25000; log('🧑‍💼 Нанят продавец: +30 продаж/день.'); }
+  if (k === 'keeper' && S.money >= 20000) { S.money -= 20000; S.keepers++; S.hireAcc += 20000; log('📦 Нанят кладовщик: +60 объёма, партии до 200.'); }
   save(); render();
 }
 
 function expand() {
-  if (S.money >= 40000) { S.money -= 40000; S.area += 2; log('🏗 Площадь: ' + S.area + ' м².'); save(); render(); }
+  if (S.money >= 40000) { S.money -= 40000; S.area += 2; S.expAcc += 40000; log('🏗 Площадь: ' + S.area + ' м².'); save(); render(); }
 }
 
 function credit() { S.money += 100000; S.debt += 105000; log('🏦 Кредит: +100 000 ₽, к возврату 105 000 ₽.'); save(); render(); }
@@ -211,13 +236,13 @@ function endDay() {
   });
 
   // Выполнение предзаказов
-  let rev = 0;
   S.co = S.co.filter(o => {
     if (o.st !== 'wait') return true;
     if (S.cats[o.i].stock >= o.q) {
       S.cats[o.i].stock -= o.q;
       const t = o.q * o.pr;
-      S.money += t - o.dep; rev += t;
+      S.money += t - o.dep;
+      S.revAcc += t;
       S.rep = Math.min(100, S.rep + 2);
       log('🤝 Предзаказ выполнен: ' + ITEMS[o.i].n + ' ×' + o.q + ' за ' + fmt(t) + ' ₽');
       return false;
@@ -245,15 +270,18 @@ function endDay() {
     const dm = it.d * pm * season(it.c, m) * brm * adv * rpm * (0.75 + Math.random() * 0.5);
     const s = Math.min(Math.floor(dm), c.stock, cs - soldN);
     c.stock -= s; soldN += s; c.soldYesterday = s;
-    if (s > 0) { rev += s * c.price; log(ITEMS[i].n + ': продано ' + s + ' × ' + fmt(c.price) + ' ₽'); }
+    if (s > 0) { S.revAcc += s * c.price; log(ITEMS[i].n + ': продано ' + s + ' × ' + fmt(c.price) + ' ₽'); }
   });
 
-  // Расходы
+  // Расходы и отчёт дня
+  const rev = S.revAcc;
+  const pur = S.purAcc, hireF = S.hireAcc, expF = S.expAcc;
   const rent = S.area * 400;
   const sal = S.sellers * 1800 + S.keepers * 1500;
+  const ads = S.ads;
   const tax = rev * 0.06;
   const interest = S.debt * 0.0007;
-  const profit = rev - rent - sal - S.ads - tax - interest;
+  const profit = rev - pur - sal - rent - ads - tax - interest - hireF - expF;
   S.money += profit;
 
   if (S.money < 0) {
@@ -261,8 +289,19 @@ function endDay() {
     log('<span class="minus">💸 Касса пуста — разница ' + fmt(-S.money) + ' ₽ ушла в долг.</span>');
     S.money = 0;
   }
+
+  S.history.push({
+    d: S.day, rev, pur, sal, rent, ads, tax, interest, hire: hireF, exp: expF, profit
+  });
+  if (S.history.length > 90) S.history.shift();
+
   S.day++;
-  log('<b>— ' + dstr(S.day - 1) + ': выручка ' + fmt(rev) + ' ₽, аренда −' + fmt(rent) + ', зарплаты −' + fmt(sal) + ', реклама −' + fmt(S.ads) + ', налог −' + fmt(tax) + '. <span class="' + (profit >= 0 ? 'plus' : 'minus') + '">Итог: ' + (profit >= 0 ? '+' : '−') + fmt(Math.abs(profit)) + ' ₽</span></b>');
+  log('<b>— ' + dstr(S.day - 1) + ': выручка ' + fmt(rev) + ' ₽, закупки −' + fmt(pur) + ', аренда −' + fmt(rent) +
+      ', зарплаты −' + fmt(sal) + ', реклама −' + fmt(ads) + ', налог −' + fmt(tax) +
+      '. <span class="' + (profit >= 0 ? 'plus' : 'minus') + '">Итог: ' + (profit >= 0 ? '+' : '−') + fmt(Math.abs(profit)) + ' ₽</span></b>');
+
+  // Сброс накопителей дня
+  S.revAcc = 0; S.purAcc = 0; S.hireAcc = 0; S.expAcc = 0;
 
   if (S.day % 7 === 0) {
     S.cats.forEach(c => { c.m = Math.round(c.m * (0.93 + Math.random() * 0.14)); });
@@ -278,11 +317,41 @@ function log(t) {
   e.prepend(d);
 }
 
+function showTab(t) {
+  S.tab = t;
+  save();
+  render();
+}
+
 function save() { localStorage.setItem('larek2', JSON.stringify(S)); }
-function load() { const s = localStorage.getItem('larek2'); if (s) S = JSON.parse(s); else newEvents(); }
+function load() {
+  const s = localStorage.getItem('larek2');
+  if (s) {
+    S = JSON.parse(s);
+    // совместимость со старыми сохранениями
+    if (!S.history) S.history = [];
+    if (S.revAcc === undefined) S.revAcc = 0;
+    if (S.purAcc === undefined) S.purAcc = 0;
+    if (S.hireAcc === undefined) S.hireAcc = 0;
+    if (S.expAcc === undefined) S.expAcc = 0;
+    if (!S.tab) S.tab = 'game';
+  } else {
+    newEvents();
+  }
+}
 
 function render() {
-  const free = Math.floor(capV() - usedV());
+  const game = document.getElementById('page-game'), rep = document.getElementById('page-rep');
+  const isGame = S.tab !== 'reports';
+  game.style.display = isGame ? '' : 'none';
+  rep.style.display = isGame ? 'none' : '';
+  document.getElementById('tab-game').className = isGame ? 'act' : '';
+  document.getElementById('tab-rep').className = isGame ? '' : 'act';
+
+  if (isGame) renderGame(); else renderRep();
+}
+
+function renderGame() {
   document.getElementById('top').innerHTML =
     '<div>📅 <b>' + dstr(S.day) + '</b></div>' +
     '<div>💰 <b>' + fmt(S.money) + ' ₽</b></div>' +
@@ -331,6 +400,39 @@ function render() {
     '<b>Реклама на день:</b> <input type="number" min="0" step="500" value="' + S.ads + '" onchange="S.ads=this.valueAsNumber||0;save()"> ₽ <span class="small">(макс. эффект при 15 000 ₽)</span><br><br>' +
     '<button onclick="credit()">🏦 Взять кредит 100 000 ₽ (вернуть 105 000)</button>' +
     '<button class="warn" onclick="repay()">Погасить долг</button> <span class="small">проценты по долгу: 0,07%/день</span>';
+}
+
+function renderRep() {
+  const H = S.history || [];
+  let h = '<tr><th>День</th><th>Выручка</th><th>Закупки</th><th>Зарплаты</th><th>Аренда</th><th>Реклама</th><th>Найм</th><th>Расширение</th><th>Налог</th><th>Проценты</th><th>Прибыль</th></tr>';
+  [...H].reverse().forEach(r => {
+    h += '<tr><td>' + dstr(r.d) + '</td>' +
+      '<td class="plus">+' + fmt(r.rev) + '</td>' +
+      '<td class="minus">−' + fmt(r.pur) + '</td>' +
+      '<td class="minus">−' + fmt(r.sal) + '</td>' +
+      '<td class="minus">−' + fmt(r.rent) + '</td>' +
+      '<td class="minus">−' + fmt(r.ads) + '</td>' +
+      '<td class="minus">−' + fmt(r.hire || 0) + '</td>' +
+      '<td class="minus">−' + fmt(r.exp || 0) + '</td>' +
+      '<td class="minus">−' + fmt(r.tax) + '</td>' +
+      '<td class="minus">−' + fmt(r.interest || 0) + '</td>' +
+      '<td class="' + (r.profit >= 0 ? 'plus' : 'minus') + '"><b>' + (r.profit >= 0 ? '+' : '−') + fmt(Math.abs(r.profit)) + '</b></td></tr>';
+  });
+  if (!H.length) h += '<tr><td colspan="11">Отчётных периодов пока нет — завершите первый день.</td></tr>';
+  document.getElementById('reptab').innerHTML = h;
+
+  const last7 = H.slice(-7);
+  if (last7.length) {
+    const t = k => last7.reduce((s, r) => s + (r[k] || 0), 0);
+    document.getElementById('repsum').innerHTML =
+      '<b>Сводка за последние ' + last7.length + ' дн.:</b> выручка <span class="plus">' + fmt(t('rev')) + ' ₽</span>, ' +
+      'закупки <span class="minus">' + fmt(t('pur')) + ' ₽</span>, ' +
+      'зарплаты ' + fmt(t('sal')) + ' ₽, аренда ' + fmt(t('rent')) + ' ₽, реклама ' + fmt(t('ads')) + ' ₽, ' +
+      'найм ' + fmt(t('hire')) + ' ₽, расширение ' + fmt(t('exp')) + ' ₽, налог ' + fmt(t('tax')) + ' ₽, проценты ' + fmt(t('interest')) + ' ₽. ' +
+      'Чистая прибыль: <b class="' + (t('profit') >= 0 ? 'plus' : 'minus') + '">' + (t('profit') >= 0 ? '+' : '−') + fmt(Math.abs(t('profit'))) + ' ₽</b>';
+  } else {
+    document.getElementById('repsum').innerHTML = '';
+  }
 }
 
 load(); render();
