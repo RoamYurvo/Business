@@ -29,6 +29,7 @@
     .ev { background: #2a2f38; border-left: 3px solid #ffd54f; border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: 13px; }
     #log { background: #111; border-radius: 8px; padding: 10px; font-size: 13px; max-height: 240px; overflow-y: auto; }
     #log div { padding: 3px 0; border-bottom: 1px dashed #333; }
+    hr.sep { border: none; border-top: 1px solid #3a404a; }
   </style>
 </head>
 <body>
@@ -67,44 +68,6 @@
 
 <div id="page-dev" style="display:none;">
   <div class="panel" id="devbox"></div>
-</div>
-  <div class="panel">
-    <b>Найм персонала</b>
-    <p>
-      <button onclick="hire('seller')">Нанять продавца — 25 000 ₽</button>
-      <span class="small">+30 продаж/день, зарплата 1 800 ₽/день</span>
-    </p>
-    <p>
-      <button onclick="hire('keeper')">Нанять кладовщика — 20 000 ₽</button>
-      <span class="small">+60 объёма склада, лимит партии до 200 шт</span>
-    </p>
-  </div>
-
-  <div class="panel">
-    <b>Расширение площади</b>
-    <p>Текущая площадь: <b id="area-val"></b> (вместимость ~<b id="cap-val"></b> ед.)</p>
-    <p>
-      <button onclick="expand()">🏗 Расширить на 2 м² — 40 000 ₽</button>
-      <span class="small">Увеличивает складское место.</span>
-    </p>
-  </div>
-
-  <div class="panel">
-    <b>Реклама</b>
-    <p>
-      <b>Бюджет на день:</b> <input type="number" id="ads-inp" min="0" step="500" onchange="S.ads=this.valueAsNumber||0; save(); renderGame();"> ₽
-      <span class="small">(макс. эффект при 15 000 ₽)</span>
-    </p>
-  </div>
-
-  <div class="panel">
-    <b>Финансы</b>
-    <p>
-      <button onclick="credit()">🏦 Взять кредит 100 000 ₽ (вернуть 105 000)</button>
-      <button class="warn" onclick="repay()">Погасить долг</button>
-      <span class="small" style="display:block; margin-top:6px;">Проценты по долгу: 0,07%/день</span>
-    </p>
-  </div>
 </div>
 
 <div id="page-rep" style="display:none;">
@@ -170,7 +133,6 @@ const capS = () => 10 + S.sellers * 30;
 const units = () => Math.floor(S.area / 6);
 const maxSellers = () => units() * 3;
 const maxKeepers = () => units();
- 
 
 const M = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
 const dstr = d => { const x = new Date(2026, 11, 1 + d); return x.getDate() + ' ' + M[x.getMonth()]; };
@@ -277,7 +239,7 @@ function fillCart() {
   }
   save(); render();
 }
-  
+
 function hire(k) {
   if (k === 'seller') {
     if (S.sellers >= maxSellers()) { log('⚠️ Лимит продавцов: ' + maxSellers() + ' на ' + S.area + ' м² (3 на каждые 6 м²). Сначала расширьте площадь.'); return; }
@@ -475,54 +437,44 @@ function renderGame() {
   if (S.ws) eh += '<div class="ev">📦 Оптовик предлагает: <b>' + ITEMS[S.ws.i].n + ' ×' + S.ws.q + '</b> по ' + fmt(S.ws.pr) + ' ₽ (на складе ' + S.cats[S.ws.i].stock + '). <button class="ok" onclick="acceptWs()">Продать</button><button class="warn" onclick="declineWs()">Отказать</button></div>';
   document.getElementById('events').innerHTML = eh;
 }
+
 function renderDev() {
   const u = units(), ms = maxSellers(), mk = maxKeepers();
   document.getElementById('devbox').innerHTML =
     '<b>Найм персонала</b><br>' +
-    '<span class="small">Штат ограничен площадью: на каждые 6 м² — до ' + ms + ' продавцов и ' + mk + ' кладовщик. Сейчас: ' + u + ' ед. площади → лимиты ' + ms + ' продавцов и ' + mk + ' кладовщик(а).</span>' +
-    '<hr style="border-color:#3a404a; border-width:1px 0 0 0;">' +
+    '<span class="small">Штат ограничен площадью: на каждые 6 м² — до 3 продавцов и 1 кладовщик. Сейчас: ' + S.area + ' м² → лимиты ' + ms + ' продавцов и ' + mk + ' кладовщик(а).</span>' +
+    '<hr class="sep">' +
 
     '<b>Продавец — 25 000 ₽</b> <span class="small">зарплата 1 800 ₽/день</span><br>' +
-    '<span class="small">Что даёт:</span><br>' +
-    '<span class="small">• +30 к обслуживаемым продажам в день (сейчас пропускная способность: ' + capS() + ' продаж/день). Если спрос выше — часть покупателей уходит без покупки.</span><br>' +
+    '<span class="small">• +30 к обслуживаемым продажам в день (сейчас: ' + capS() + ' продаж/день). Если спрос выше — часть покупателей уходит без покупки.</span><br>' +
     '<span class="small">Нанято: ' + S.sellers + ' из ' + ms + '.</span><br>' +
     '<button onclick="hire(\'seller\')" ' + (S.sellers >= ms || S.money < 25000 ? 'disabled' : '') + '>Нанять продавца</button>' +
     (S.sellers >= ms ? ' <span class="small minus">Лимит достигнут — расширите площадь</span>' : '') +
-    '<hr style="border-color:#3a404a; border-width:1px 0 0 0;">' +
+    '<hr class="sep">' +
 
     '<b>Кладовщик — 20 000 ₽</b> <span class="small">зарплата 1 500 ₽/день</span><br>' +
-    '<span class="small">Что даёт:</span><br>' +
     '<span class="small">• +60 к вместимости склада (сейчас: ' + capV() + ' ед., занято ' + Math.round(usedV()) + ').</span><br>' +
     '<span class="small">• Позволяет заказывать партии до 200 шт вместо 60.</span><br>' +
     '<span class="small">Нанято: ' + S.keepers + ' из ' + mk + '.</span><br>' +
     '<button onclick="hire(\'keeper\')" ' + (S.keepers >= mk || S.money < 20000 ? 'disabled' : '') + '>Нанять кладовщика</button>' +
     (S.keepers >= mk ? ' <span class="small minus">Лимит достигнут — расширите площадь</span>' : '') +
-    '<hr style="border-color:#3a404a; border-width:1px 0 0 0;">' +
+    '<hr class="sep">' +
 
     '<b>Расширение площади</b><br>' +
     '<span class="small">Текущая площадь: ' + S.area + ' м² → +2 м² за 40 000 ₽. Каждые 2 м² добавляют 40 ед. вместимости склада и повышают лимиты персонала (на каждые 6 м²: +3 продавца, +1 кладовщик). Аренда растёт: 400 ₽/день за м².</span><br>' +
     '<button onclick="expand()" ' + (S.money < 40000 ? 'disabled' : '') + '>🏗 Расширить на 2 м²</button>' +
-    '<hr style="border-color:#3a404a; border-width:1px 0 0 0;">' +
+    '<hr class="sep">' +
 
     '<b>Реклама на день</b><br>' +
     '<span class="small">Увеличивает поток покупателей: максимальный эффект при 15 000 ₽/день (+60% к спросу). Эффект действует только в оплаченный день.</span><br>' +
     '<input type="number" min="0" step="500" value="' + S.ads + '" onchange="S.ads=this.valueAsNumber||0;save()"> ₽' +
-    '<hr style="border-color:#3a404a; border-width:1px 0 0 0;">' +
+    '<hr class="sep">' +
 
     '<b>Финансы</b><br>' +
     '<span class="small">Кредит 100 000 ₽, к возврату 105 000 ₽. Проценты: 0,07%/день от текущего долга.</span><br>' +
     '<button onclick="credit()">🏦 Взять кредит</button>' +
     '<button class="warn" onclick="repay()" ' + (S.debt <= 0 ? 'disabled' : '') + '>Погасить долг</button>' +
     (S.debt > 0 ? ' <span class="small">Долг: ' + fmt(S.debt) + ' ₽</span>' : '');
-}
-
-function renderDev() {
-  const areaEl = document.getElementById('area-val');
-  if (areaEl) areaEl.textContent = S.area + ' м²';
-  const capEl = document.getElementById('cap-val');
-  if (capEl) capEl.textContent = capV();
-  const adsEl = document.getElementById('ads-inp');
-  if (adsEl && document.activeElement !== adsEl) adsEl.value = S.ads;
 }
 
 function renderRep() {
