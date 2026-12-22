@@ -51,6 +51,7 @@
       Поставщик: <select id="sup" onchange="S.sup=+this.value; save(); render();"></select>
       <span id="cartinfo" class="gold"></span>
       <button class="buy" onclick="placeOrder()">🛒 Оформить заказ</button>
+      <button onclick="fillCart()">📋 Наполнить корзину по вчерашним продажам</button>
     </div>
   </div>
 
@@ -206,6 +207,22 @@ function placeOrder() {
   for (const k in tmp) S.cats[k].pend.push({ q: tmp[k], d: sup.d });
   S.cart = {};
   log('📦 Заказ у «' + sup.n + '» на ' + fmt(cost) + ' ₽ — придёт через ' + sup.d + ' дн.');
+  save(); render();
+}
+function fillCart() {
+  let n = 0;
+  S.cats.forEach((c, i) => {
+    const sold = c.soldYesterday || 0;
+    if (sold > 0) {
+      S.cart[i] = sold;
+      n += sold;
+    }
+  });
+  if (n > 0) {
+    log('📋 Корзина наполнена по вчерашним продажам: ' + n + ' шт. Проверь и оформляй заказ.');
+  } else {
+    log('⚠️ Вчера продаж не было — наполнять нечего.');
+  }
   save(); render();
 }
 
