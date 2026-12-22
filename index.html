@@ -7,9 +7,8 @@
     body { font-family: 'Segoe UI', Arial, sans-serif; background: #1e2229; color: #e8e8e8; margin: 0; padding: 16px; }
     h1 { font-size: 22px; color: #ffd54f; margin: 0 0 8px; }
     h3 { color: #aaa; margin: 14px 0 6px; }
-    .top { display: flex; gap: 18px; flex-wrap: wrap; background: #2a2f38; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; }
     .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
-    .tabs button { background: #2a2f38; color: #9aa4b0; }
+    .tabs button { background: #2a2f38; color: #9aa4b0; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; }
     .tabs button.act { background: #3d5afe; color: #fff; }
     table { border-collapse: collapse; width: 100%; background: #2a2f38; border-radius: 8px; overflow: hidden; }
     th, td { padding: 5px 7px; text-align: center; border-bottom: 1px solid #3a404a; font-size: 13px; }
@@ -37,7 +36,8 @@
 <h1>🏪 Автозапчасти: Бизнес-симулятор</h1>
 
 <div class="tabs">
-  <button id="tab-game" class="act" onclick="showTab('game')">Игра</button>
+  <button id="tab-game" class="act" onclick="showTab('game')">Магазин</button>
+  <button id="tab-dev" onclick="showTab('dev')">Развитие</button>
   <button id="tab-rep" onclick="showTab('reports')">Отчёты</button>
 </div>
 
@@ -51,23 +51,66 @@
       Поставщик: <select id="sup" onchange="S.sup=+this.value; save(); render();"></select>
       <span id="cartinfo" class="gold"></span>
       <button class="buy" onclick="placeOrder()">🛒 Оформить заказ</button>
-      <button onclick="fillCart()">📋 Наполнить корзину по вчерашним продажам</button>
+      <button onclick="fillCart()">📋 Наполнить по вчерашним продажам</button>
     </div>
   </div>
 
   <div id="events"></div>
-  <div class="panel" id="dev"></div>
 
-  <button class="ok" style="font-size:16px; padding:12px 24px;" onclick="endDay()">Завершить день</button>
+  <div style="margin-top:20px; text-align:right;">
+    <button class="ok" style="font-size:16px; padding:12px 24px;" onclick="endDay()">Завершить день</button>
+  </div>
 
   <h3>Журнал</h3>
   <div id="log"></div>
 </div>
 
+<div id="page-dev" style="display:none;">
+  <div class="panel">
+    <b>Найм персонала</b>
+    <p>
+      <button onclick="hire('seller')">Нанять продавца — 25 000 ₽</button>
+      <span class="small">+30 продаж/день, зарплата 1 800 ₽/день</span>
+    </p>
+    <p>
+      <button onclick="hire('keeper')">Нанять кладовщика — 20 000 ₽</button>
+      <span class="small">+60 объёма склада, лимит партии до 200 шт</span>
+    </p>
+  </div>
+
+  <div class="panel">
+    <b>Расширение площади</b>
+    <p>Текущая площадь: <b id="area-val"></b> (вместимость ~<b id="cap-val"></b> ед.)</p>
+    <p>
+      <button onclick="expand()">🏗 Расширить на 2 м² — 40 000 ₽</button>
+      <span class="small">Увеличивает складское место.</span>
+    </p>
+  </div>
+
+  <div class="panel">
+    <b>Реклама</b>
+    <p>
+      <b>Бюджет на день:</b> <input type="number" id="ads-inp" min="0" step="500" onchange="S.ads=this.valueAsNumber||0; save(); renderGame();"> ₽
+      <span class="small">(макс. эффект при 15 000 ₽)</span>
+    </p>
+  </div>
+
+  <div class="panel">
+    <b>Финансы</b>
+    <p>
+      <button onclick="credit()">🏦 Взять кредит 100 000 ₽ (вернуть 105 000)</button>
+      <button class="warn" onclick="repay()">Погасить долг</button>
+      <span class="small" style="display:block; margin-top:6px;">Проценты по долгу: 0,07%/день</span>
+    </p>
+  </div>
+</div>
+
 <div id="page-rep" style="display:none;">
   <div class="panel">
-    <b>Отчёт по дням</b>
-    <table id="reptab"></table>
+    <b>Отчёт по дням (статьи × даты)</b>
+    <div style="overflow-x:auto;">
+      <table id="reptab"></table>
+    </div>
     <div id="repsum" style="margin-top:12px; font-size:13px;"></div>
     <div class="small" style="margin-top:8px;">Прибыль считается по начислению: выручка минус все расходы дня, включая оплату закупок и вложения в развитие.</div>
   </div>
@@ -76,6 +119,7 @@
 <script>
 // ---------------------------------------------------------
 // 📦 НАСТРОЙКИ ТОВАРОВ — МЕНЯЙ ТОЛЬКО ЗДЕСЬ
+// n — название, b — закупка, m — рыночная цена, v — объём на складе, d — базовый спрос, c — категория
 // ---------------------------------------------------------
 const ITEMS = [
   { n: 'Масляный фильтр',            b: 200,  m: 400,  v: 0.1,  d: 9,   c: 'care' },
@@ -209,6 +253,7 @@ function placeOrder() {
   log('📦 Заказ у «' + sup.n + '» на ' + fmt(cost) + ' ₽ — придёт через ' + sup.d + ' дн.');
   save(); render();
 }
+
 function fillCart() {
   let n = 0;
   S.cats.forEach((c, i) => {
@@ -307,9 +352,7 @@ function endDay() {
     S.money = 0;
   }
 
-  S.history.push({
-    d: S.day, rev, pur, sal, rent, ads, tax, interest, hire: hireF, exp: expF, profit
-  });
+  S.history.push({ d: S.day, rev, pur, sal, rent, ads, tax, interest, hire: hireF, exp: expF, profit });
   if (S.history.length > 90) S.history.shift();
 
   S.day++;
@@ -358,14 +401,17 @@ function load() {
 }
 
 function render() {
-  const game = document.getElementById('page-game'), rep = document.getElementById('page-rep');
-  const isGame = S.tab !== 'reports';
-  game.style.display = isGame ? '' : 'none';
-  rep.style.display = isGame ? 'none' : '';
-  document.getElementById('tab-game').className = isGame ? 'act' : '';
-  document.getElementById('tab-rep').className = isGame ? '' : 'act';
+  const isGame = S.tab !== 'reports' && S.tab !== 'dev';
+  document.getElementById('page-game').style.display = (S.tab === 'game') ? '' : 'none';
+  document.getElementById('page-dev').style.display = (S.tab === 'dev') ? '' : 'none';
+  document.getElementById('page-rep').style.display = (S.tab === 'reports') ? '' : 'none';
+  document.getElementById('tab-game').className = (S.tab === 'game') ? 'act' : '';
+  document.getElementById('tab-dev').className = (S.tab === 'dev') ? 'act' : '';
+  document.getElementById('tab-rep').className = (S.tab === 'reports') ? 'act' : '';
 
-  if (isGame) renderGame(); else renderRep();
+  if (S.tab === 'game') renderGame();
+  else if (S.tab === 'dev') renderDev();
+  else renderRep();
 }
 
 function renderGame() {
@@ -409,20 +455,19 @@ function renderGame() {
   });
   if (S.ws) eh += '<div class="ev">📦 Оптовик предлагает: <b>' + ITEMS[S.ws.i].n + ' ×' + S.ws.q + '</b> по ' + fmt(S.ws.pr) + ' ₽ (на складе ' + S.cats[S.ws.i].stock + '). <button class="ok" onclick="acceptWs()">Продать</button><button class="warn" onclick="declineWs()">Отказать</button></div>';
   document.getElementById('events').innerHTML = eh;
+}
 
-  document.getElementById('dev').innerHTML = '<b>Развитие</b><br><br>' +
-    '<button onclick="hire(\'seller\')" ' + (S.money < 25000 ? 'disabled' : '') + '>Нанять продавца — 25 000 ₽</button> <span class="small">' + S.sellers + ' шт, 1 800 ₽/день каждый</span><br>' +
-    '<button onclick="hire(\'keeper\')" ' + (S.money < 20000 ? 'disabled' : '') + '>Нанять кладовщика — 20 000 ₽</button> <span class="small">' + S.keepers + ' шт, 1 500 ₽/день, партии до 200</span><br>' +
-    '<button onclick="expand()" ' + (S.money < 40000 ? 'disabled' : '') + '>Расширить на 2 м² — 40 000 ₽</button><br><br>' +
-    '<b>Реклама на день:</b> <input type="number" min="0" step="500" value="' + S.ads + '" onchange="S.ads=this.valueAsNumber||0;save()"> ₽ <span class="small">(макс. эффект при 15 000 ₽)</span><br><br>' +
-    '<button onclick="credit()">🏦 Взять кредит 100 000 ₽ (вернуть 105 000)</button>' +
-    '<button class="warn" onclick="repay()">Погасить долг</button> <span class="small">проценты по долгу: 0,07%/день</span>';
+function renderDev() {
+  const areaEl = document.getElementById('area-val');
+  if (areaEl) areaEl.textContent = S.area + ' м²';
+  const capEl = document.getElementById('cap-val');
+  if (capEl) capEl.textContent = capV();
+  const adsEl = document.getElementById('ads-inp');
+  if (adsEl && document.activeElement !== adsEl) adsEl.value = S.ads;
 }
 
 function renderRep() {
   const H = S.history || [];
-  const box = document.querySelector('#page-rep .panel');
-  box.innerHTML = '<b>Отчёт по дням</b><div style="overflow-x:auto;"><table id="reptab"></table></div><div id="repsum" style="margin-top:12px; font-size:13px;"></div>';
 
   const rows = [
     { n: 'Выручка',     k: 'rev',      s: '+', cls: 'plus'  },
@@ -451,7 +496,6 @@ function renderRep() {
     h += '<td class="' + row.cls + '"><b>' + (sum > 0 ? row.s + fmt(sum) : '·') + '</b></td></tr>';
   });
 
-  // Итоговая прибыль — отдельной строкой
   h += '<tr><td style="text-align:left;"><b>Прибыль</b></td>';
   let total = 0;
   H.forEach(r => {
