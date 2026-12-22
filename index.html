@@ -97,23 +97,23 @@
 // n — название, b — закупка, m — рыночная цена, v — объём на складе, d — базовый спрос, c — категория
 // ---------------------------------------------------------
 const ITEMS = [
-  { n: 'Масляный фильтр',            b: 200,  m: 400,  v: 0.1,  d: 9,   c: 'care' },
-  { n: 'Воздушный фильтр',           b: 260,  m: 480,  v: 0.3,  d: 6,   c: 'care' },
-  { n: 'Салонный фильтр',            b: 320,  m: 600,  v: 0.3,  d: 4,   c: 'care' },
-  { n: 'Колодки передние (компл.)',  b: 950,  m: 1500, v: 0.7,  d: 5,   c: 'susp' },
-  { n: 'Тормозные диски (пара)',     b: 2400, m: 3600, v: 2.2,  d: 2.5, c: 'susp' },
-  { n: 'Амортизатор',                b: 1900, m: 3000, v: 1.5,  d: 3,   c: 'susp' },
-  { n: 'Шаровая опора',              b: 480,  m: 850,  v: 0.5,  d: 4,   c: 'susp' },
-  { n: 'Свечи зажигания (×4)',       b: 750,  m: 1250, v: 0.3,  d: 5,   c: 'care' },
-  { n: 'Ремень ГРМ',                 b: 850,  m: 1350, v: 0.3,  d: 3,   c: 'care' },
-  { n: 'Масло в ДВС',                b: 2300, m: 2950, v: 1.2,  d: 6,   c: 'oil'  },
-  { n: 'Масло трансмиссионное, 1 л', b: 420,  m: 620,  v: 0.4,  d: 3,   c: 'oil'  },
-  { n: 'Антифриз, 5 кг',             b: 550,  m: 900,  v: 1.5,  d: 4,   c: 'anti' },
-  { n: 'АКБ 60 А·ч',                 b: 6800, m: 9200, v: 4,    d: 2,   c: 'akb'  },
-  { n: 'Лампы H4 (2 шт)',            b: 280,  m: 550,  v: 0.1,  d: 4,   c: 'care' },
-  { n: 'Дворники (пара)',            b: 380,  m: 700,  v: 0.4,  d: 3,   c: 'wip'  },
-  { n: 'Метизы и крепёж',            b: 30,   m: 80,   v: 0.05, d: 12,  c: 'care' },
-  { n: 'Аксессуары (коврики и др.)', b: 380,  m: 800,  v: 1,    d: 5,   c: 'care' }
+  { n: 'Масляный фильтр',            b: 170,  m: 400,  v: 0.1,  d: 9,   c: 'care' },
+  { n: 'Воздушный фильтр',           b: 220,  m: 480,  v: 0.3,  d: 6,   c: 'care' },
+  { n: 'Салонный фильтр',            b: 270,  m: 600,  v: 0.3,  d: 4,   c: 'care' },
+  { n: 'Колодки передние (компл.)',  b: 810,  m: 1500, v: 0.7,  d: 5,   c: 'susp' },
+  { n: 'Тормозные диски (пара)',     b: 2040, m: 3600, v: 2.2,  d: 2.5, c: 'susp' },
+  { n: 'Амортизатор',                b: 1620, m: 3000, v: 1.5,  d: 3,   c: 'susp' },
+  { n: 'Шаровая опора',              b: 410,  m: 850,  v: 0.5,  d: 4,   c: 'susp' },
+  { n: 'Свечи зажигания (×4)',       b: 640,  m: 1250, v: 0.3,  d: 5,   c: 'care' },
+  { n: 'Ремень ГРМ',                 b: 720,  m: 1350, v: 0.3,  d: 3,   c: 'care' },
+  { n: 'Масло в ДВС',                b: 1950, m: 2950, v: 1.2,  d: 6,   c: 'oil'  },
+  { n: 'Масло трансмиссионное, 1 л', b: 360,  m: 620,  v: 0.4,  d: 3,   c: 'oil'  },
+  { n: 'Антифриз, 5 кг',             b: 470,  m: 900,  v: 1.5,  d: 4,   c: 'anti' },
+  { n: 'АКБ 60 А·ч',                 b: 5780, m: 9200, v: 4,    d: 2,   c: 'akb'  },
+  { n: 'Лампы H4 (2 шт)',            b: 240,  m: 550,  v: 0.1,  d: 4,   c: 'care' },
+  { n: 'Дворники (пара)',            b: 320,  m: 700,  v: 0.4,  d: 3,   c: 'wip'  },
+  { n: 'Метизы и крепёж',            b: 25,   m: 80,   v: 0.05, d: 12,  c: 'care' },
+  { n: 'Аксессуары (коврики и др.)', b: 320,  m: 800,  v: 1,    d: 5,   c: 'care' }
 ];
 
 const SUP = [
@@ -133,7 +133,8 @@ let S = {
   cats: ITEMS.map(c => ({ stock: 0, price: c.m, m: c.m, pend: [], soldYesterday: 0, salesLog: [], starveLog: [] })),
   cart: {}, co: [], ws: null,
   history: [],
-  revAcc: 0, purAcc: 0, hireAcc: 0, expAcc: 0
+  revAcc: 0, purAcc: 0, hireAcc: 0, expAcc: 0,
+  pricePct: 0, lastMsg: ''
 };
 
 const fmt = n => Math.round(n).toLocaleString('ru-RU');
@@ -145,11 +146,12 @@ const usedV = () => S.cats.reduce((s, c, i) => {
   return s + (stock + pend) * v;
 }, 0);
 const maxO = () => S.keepers ? 200 : 60;
-const capS = () => 10 + S.sellers * 30;
 // Лимиты персонала: на каждые 6 м² — не более 3 продавцов и 1 кладовщика
 const units = () => Math.floor(S.area / 6);
 const maxSellers = () => units() * 3;
 const maxKeepers = () => units();
+// Продавец обслуживает 40 продаж в день
+const capS = () => 10 + S.sellers * 40;
 
 const M = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
 const dstr = d => { const x = new Date(2026, 11, 1 + d); return x.getDate() + ' ' + M[x.getMonth()]; };
@@ -228,10 +230,10 @@ function placeOrder() {
     let n = Math.floor(S.cart[k] || 0);
     if (n > 0) { if (n > maxO()) n = maxO(); tmp[k] = n; any = true; cost += n * ITEMS[k].b * sup.k; vol += n * ITEMS[k].v; }
   }
-  if (!any) { log('⚠️ Корзина пуста.'); return; }
-  if (cost < sup.min) { log('<span class="minus">Минимальный заказ у этого поставщика — ' + fmt(sup.min) + ' ₽.</span>'); return; }
-  if (vol > capV() - usedV()) { log('<span class="minus">Не хватит места: нужно ' + Math.round(vol) + ' ед., свободно ' + Math.floor(capV() - usedV()) + '.</span>'); return; }
-  if (cost > S.money) { log('<span class="minus">Не хватает денег: нужно ' + fmt(cost) + ', есть ' + fmt(S.money) + '.</span>'); return; }
+  if (!any) { log('⚠️ Корзина пуста.'); save(); render(); return; }
+  if (cost < sup.min) { log('<span class="minus">Минимальный заказ у этого поставщика — ' + fmt(sup.min) + ' ₽.</span>'); save(); render(); return; }
+  if (vol > capV() - usedV()) { log('<span class="minus">Не хватит места: нужно ' + Math.round(vol) + ' ед., свободно ' + Math.floor(capV() - usedV()) + '.</span>'); save(); render(); return; }
+  if (cost > S.money) { log('<span class="minus">Не хватает денег: нужно ' + fmt(cost) + ', есть ' + fmt(S.money) + '.</span>'); save(); render(); return; }
   S.money -= cost;
   S.purAcc += cost;
   for (const k in tmp) S.cats[k].pend.push({ q: tmp[k], d: sup.d });
@@ -241,28 +243,26 @@ function placeOrder() {
 }
 
 function fillCart() {
+  const sup = SUP[S.sup];
   let n = 0;
   S.cats.forEach((c, i) => {
-    const sold = c.soldYesterday || 0;
-    if (sold > 0) {
-      S.cart[i] = sold;
-      n += sold;
+    const sl = (c.salesLog || []).slice(-7);
+    const st = (c.starveLog || []).slice(-7);
+    let avg = ITEMS[i].d;
+    if (sl.length) {
+      let sum = 0;
+      for (let j = 0; j < sl.length; j++) sum += st[j] ? ITEMS[i].d : sl[j];
+      avg = sum / sl.length;
     }
+    const pend = (c.pend || []).reduce((a, p) => a + (Number(p.q) || 0), 0);
+    const q = Math.max(0, Math.ceil(avg * (sup.d + 2)) - c.stock - pend);
+    if (q > 0) { S.cart[i] = Math.min(q, maxO()); n += q; }
   });
   if (n > 0) {
-    log('📋 Корзина наполнена по вчерашним продажам: ' + n + ' шт. Проверь и оформляй заказ.');
+    log('📋 Корзина наполнена: покрыть продажи на время доставки (+2 дня буфера). Проверь и оформляй заказ.');
   } else {
-    log('⚠️ Вчера продаж не было — наполнять нечего.');
+    log('📋 Заказывать нечего: остатки и «в пути» уже покрывают запас.');
   }
-  save(); render();
-}
-function applyPricePct() {
-  const pct = Math.max(-50, Math.min(200, document.getElementById('pricePct').valueAsNumber || 0));
-  S.pricePct = pct;
-  S.cats.forEach((c, i) => {
-    c.price = Math.max(1, Math.round(ITEMS[i].m * (1 + pct / 100)));
-  });
-  log('🏷 Цены всех товаров установлены на уровне ' + (pct >= 0 ? '+' : '') + pct + '% от рыночных.');
   save(); render();
 }
 
@@ -306,10 +306,10 @@ function placeDraftOrder() {
     let n = Math.floor(S.draft[k] || 0);
     if (n > 0) { if (n > maxO()) n = maxO(); tmp[k] = n; any = true; cost += n * ITEMS[k].b * sup.k; vol += n * ITEMS[k].v; }
   }
-  if (!any) { log('⚠️ Список закупки пуст.'); return; }
-  if (cost < sup.min) { log('<span class="minus">Минимальный заказ у этого поставщика — ' + fmt(sup.min) + ' ₽.</span>'); return; }
-  if (vol > capV() - usedV()) { log('<span class="minus">Не хватит места: нужно ' + Math.round(vol) + ' ед., свободно ' + Math.floor(capV() - usedV()) + '.</span>'); return; }
-  if (cost > S.money) { log('<span class="minus">Не хватает денег: нужно ' + fmt(cost) + ', есть ' + fmt(S.money) + '.</span>'); return; }
+  if (!any) { log('⚠️ Список закупки пуст.'); save(); render(); return; }
+  if (cost < sup.min) { log('<span class="minus">Минимальный заказ у этого поставщика — ' + fmt(sup.min) + ' ₽.</span>'); save(); render(); return; }
+  if (vol > capV() - usedV()) { log('<span class="minus">Не хватит места: нужно ' + Math.round(vol) + ' ед., свободно ' + Math.floor(capV() - usedV()) + '.</span>'); save(); render(); return; }
+  if (cost > S.money) { log('<span class="minus">Не хватает денег: нужно ' + fmt(cost) + ', есть ' + fmt(S.money) + '.</span>'); save(); render(); return; }
   S.money -= cost;
   S.purAcc += cost;
   for (const k in tmp) S.cats[k].pend.push({ q: tmp[k], d: sup.d });
@@ -323,21 +323,21 @@ function placeDraftOrder() {
 // ---------------------------------------------------------
 function hire(k) {
   if (k === 'seller') {
-    if (S.sellers >= maxSellers()) { log('⚠️ Лимит продавцов: ' + maxSellers() + ' на ' + S.area + ' м² (3 на каждые 6 м²). Сначала расширьте площадь.'); return; }
-    if (S.money < 25000) { log('⚠️ Не хватает денег на продавца (25 000 ₽).'); return; }
+    if (S.sellers >= maxSellers()) { log('⚠️ Лимит продавцов: ' + maxSellers() + ' на ' + S.area + ' м² (3 на каждые 6 м²). Сначала расширьте площадь.'); save(); render(); return; }
+    if (S.money < 25000) { log('⚠️ Не хватает денег на продавца (25 000 ₽).'); save(); render(); return; }
     S.money -= 25000; S.sellers++; S.hireAcc += 25000;
     log('🧑‍💼 Нанят продавец: ' + S.sellers + '/' + maxSellers() + '. Обслуживаем ' + capS() + ' продаж/день.');
   }
   if (k === 'keeper') {
-    if (S.keepers >= maxKeepers()) { log('⚠️ Лимит кладовщиков: ' + maxKeepers() + ' на ' + S.area + ' м² (1 на каждые 6 м²). Сначала расширьте площадь.'); return; }
-    if (S.money < 20000) { log('⚠️ Не хватает денег на кладовщика (20 000 ₽).'); return; }
+    if (S.keepers >= maxKeepers()) { log('⚠️ Лимит кладовщиков: ' + maxKeepers() + ' на ' + S.area + ' м² (1 на каждые 6 м²). Сначала расширьте площадь.'); save(); render(); return; }
+    if (S.money < 20000) { log('⚠️ Не хватает денег на кладовщика (20 000 ₽).'); save(); render(); return; }
     S.money -= 20000; S.keepers++; S.hireAcc += 20000;
     log('📦 Нанят кладовщик: ' + S.keepers + '/' + maxKeepers() + '. Вместимость склада: ' + capV() + ' ед.');
   }
   if (k === 'supply') {
-    if (S.area <= 6) { log('⚠️ Снабжение открывается после покупки расширения площади. Сначала постройте расширение.'); return; }
-    if (S.suppliers >= 1) { log('⚠️ Снабженец уже нанят — больше не требуется.'); return; }
-    if (S.money < 30000) { log('⚠️ Не хватает денег на снабженца (30 000 ₽).'); return; }
+    if (S.area <= 6) { log('⚠️ Снабжение открывается после покупки расширения площади. Сначала постройте расширение.'); save(); render(); return; }
+    if (S.suppliers >= 1) { log('⚠️ Снабженец уже нанят — больше не требуется.'); save(); render(); return; }
+    if (S.money < 30000) { log('⚠️ Не хватает денег на снабженца (30 000 ₽).'); save(); render(); return; }
     S.money -= 30000; S.suppliers++; S.hireAcc += 30000;
     log('🚚 Нанят снабженец! Открыта вкладка «Снабжение»: настройте глубину запаса и формируйте заказы.');
   }
@@ -352,9 +352,19 @@ function credit() { S.money += 100000; S.debt += 105000; log('🏦 Кредит:
 
 function repay() {
   const p = Math.min(S.money, S.debt);
-  if (p <= 0) { log('Нечем погашать.'); return; }
+  if (p <= 0) { log('Нечем погашать.'); save(); render(); return; }
   S.money -= p; S.debt -= p;
   log('🏦 Погашено ' + fmt(p) + ' ₽ долга.');
+  save(); render();
+}
+
+function applyPricePct() {
+  const pct = Math.max(-50, Math.min(200, document.getElementById('pricePct').valueAsNumber || 0));
+  S.pricePct = pct;
+  S.cats.forEach((c, i) => {
+    c.price = Math.max(1, Math.round(ITEMS[i].m * (1 + pct / 100)));
+  });
+  log('🏷 Цены всех товаров установлены на уровне ' + (pct >= 0 ? '+' : '') + pct + '% от рыночных.');
   save(); render();
 }
 
@@ -384,7 +394,7 @@ function endDay() {
     return true;
   });
 
-  // Розничные продажи
+  // Розничные продажи: пропорциональное распределение потолка продаж
   const m = (new Date(2026, 11, 1 + S.day)).getMonth();
   const adv = 1 + Math.min(1, S.ads / 15000) * 0.6;
   const br = S.cats.filter(c => c.stock > 0).length;
@@ -393,18 +403,35 @@ function endDay() {
   let soldN = 0;
   const cs = capS();
   S.cats.forEach(c => c.soldYesterday = 0);
-  S.cats.forEach((c, i) => {
+
+  // Пасс 1: спрос по каждой позиции (без учёта потолка)
+  const wants = S.cats.map((c, i) => {
     const it = ITEMS[i], r = c.price / c.m;
-    let pm = r <= 1 ? 1.6 - 0.6 * r : Math.max(0.2, 2.2 - r);
+    const pm = r <= 1 ? 1.6 - 0.6 * r : Math.max(0.2, 2.2 - r);
     const dm = it.d * pm * season(it.c, m) * brm * adv * rpm * (0.75 + Math.random() * 0.5);
-    const want = Math.min(Math.floor(dm), cs - soldN);
-    const s = Math.min(want, c.stock);
+    return Math.floor(dm);
+  });
+  const total = wants.reduce((a, b) => a + b, 0);
+
+  // Пасс 2: пропорциональная квота каждому товару
+  const quota = wants.map(w => total > 0 ? Math.floor(w / total * cs) : 0);
+
+  // Пасс 3: остаток от округления разыгрываем случайно среди позиций со спросом
+  let left = cs - quota.reduce((a, b) => a + b, 0);
+  const order = wants.map((w, i) => i).sort(() => Math.random() - 0.5);
+  for (const i of order) {
+    if (left <= 0) break;
+    if (quota[i] < wants[i]) { quota[i]++; left--; }
+  }
+
+  // Пасс 4: продажа
+  S.cats.forEach((c, i) => {
+    const s = Math.min(quota[i], c.stock);
     c.stock -= s; soldN += s; c.soldYesterday = s;
-    // Логи для снабженца: сколько продали и был ли дефицит (спрос не удовлетворён)
     c.salesLog = c.salesLog || [];
     c.starveLog = c.starveLog || [];
     c.salesLog.push(s);
-    c.starveLog.push(want > c.stock + s ? 1 : 0);
+    c.starveLog.push(wants[i] > s ? 1 : 0);
     if (c.salesLog.length > 14) c.salesLog.shift();
     if (c.starveLog.length > 14) c.starveLog.shift();
     if (s > 0) { S.revAcc += s * c.price; log(ITEMS[i].n + ': продано ' + s + ' × ' + fmt(c.price) + ' ₽'); }
@@ -417,7 +444,7 @@ function endDay() {
   const sal = S.sellers * 1800 + S.keepers * 1500 + S.suppliers * 2000;
   const ads = S.ads;
   const tax = rev * 0.06;
-  const interest = S.debt * 0.0007;
+  const interest = S.debt * 0.0003;
   const profit = rev - pur - sal - rent - ads - tax - interest - hireF - expF;
   S.money += profit;
 
@@ -447,6 +474,7 @@ function endDay() {
 }
 
 function log(t) {
+  S.lastMsg = t;
   const e = document.getElementById('log'), d = document.createElement('div');
   d.innerHTML = dstr(S.day) + ': ' + t;
   e.prepend(d);
@@ -475,13 +503,15 @@ function sanitize() {
   S.purAcc = Number(S.purAcc) || 0;
   S.hireAcc = Number(S.hireAcc) || 0;
   S.expAcc = Number(S.expAcc) || 0;
+  S.pricePct = Math.max(-50, Math.min(200, Number(S.pricePct) || 0));
+  S.lastMsg = typeof S.lastMsg === 'string' ? S.lastMsg : '';
+  if (S.tab === 'sup' && !S.suppliers) S.tab = 'game';
   S.cart = S.cart || {};
   S.draft = S.draft || {};
   S.rec = S.rec || {};
   S.co = Array.isArray(S.co) ? S.co : [];
   S.history = Array.isArray(S.history) ? S.history : [];
   if (!Array.isArray(S.cats)) S.cats = [];
-  if (S.tab === 'sup' && !S.suppliers) S.tab = 'game';
   ITEMS.forEach((it, i) => {
     const c = S.cats[i] || (S.cats[i] = { stock: 0, price: it.m, m: it.m, pend: [], soldYesterday: 0 });
     c.stock = Math.max(0, Math.floor(Number(c.stock) || 0));
@@ -530,17 +560,20 @@ function render() {
 }
 
 function renderGame() {
+  const inv = S.cats.reduce((s, c, i) => s + c.stock * ITEMS[i].b, 0);
   document.getElementById('top').innerHTML =
     '<div>📅 <b>' + dstr(S.day) + '</b></div>' +
     '<div>💰 <b>' + fmt(S.money) + ' ₽</b></div>' +
     (S.debt > 0 ? '<div class="minus">Долг: ' + fmt(S.debt) + ' ₽</div>' : '') +
+    '<div>📦 Товар на складе: <b>' + fmt(inv) + ' ₽</b></div>' +
     '<div>🏬 <b>' + S.area + ' м²</b>, склад: <b>' + Math.round(usedV()) + ' / ' + capV() + '</b></div>' +
     '<div>🧑‍💼 обслужим: <b>' + capS() + ' продаж/день</b></div>' +
     '<div>⭐ Репутация: <b>' + Math.round(S.rep) + '</b></div>';
 
   document.getElementById('sup').innerHTML = SUP.map((s, i) =>
     '<option value="' + i + '"' + (i === S.sup ? ' selected' : '') + '>' + s.n + '</option>').join('');
-    document.getElementById('pricebar').innerHTML =
+
+  document.getElementById('pricebar').innerHTML =
     'Установить цены: <input type="number" id="pricePct" step="5" value="' + (S.pricePct || 0) + '"> % от рынка ' +
     '<button class="buy" onclick="applyPricePct()">🏷 Применить ко всем</button>';
 
@@ -576,9 +609,12 @@ function renderGame() {
 }
 
 function renderSup() {
+  let h = '';
+  if (S.lastMsg) { h += '<div class="ev">' + S.lastMsg + '</div>'; S.lastMsg = ''; }
+  h += '<b>🚚 Снабжение</b><br>';
   const sup = SUP[S.draftSup];
   const free = Math.floor(capV() - usedV());
-  let h = '<b>🚚 Снабжение</b><br>' +
+  h +=
     '<span class="small">Снабженец оценивает спрос по продажам за последние 7 дней. В дни, когда товар кончался на складе, вместо заниженных продаж берётся базовый спрос из каталога — иначе товар с пустой полкой перестал бы заказываться. Если истории пока нет, используется базовый спрос каталога.</span>' +
     '<hr class="sep">' +
     '<b>Настройки</b><br><br>' +
@@ -638,7 +674,7 @@ function renderDev() {
     '<hr class="sep">' +
 
     '<b>Продавец — 25 000 ₽</b> <span class="small">зарплата 1 800 ₽/день</span><br>' +
-    '<span class="small">• +30 к обслуживаемым продажам в день (сейчас: ' + capS() + ' продаж/день). Если спрос выше — часть покупателей уходит без покупки.</span><br>' +
+    '<span class="small">• +40 к обслуживаемым продажам в день (сейчас: ' + capS() + ' продаж/день). Если спрос выше — часть покупателей уходит без покупки.</span><br>' +
     '<span class="small">Нанято: ' + S.sellers + ' из ' + ms + '.</span><br>' +
     '<button onclick="hire(\'seller\')" ' + (S.sellers >= ms || S.money < 25000 ? 'disabled' : '') + '>Нанять продавца</button>' +
     (S.sellers >= ms ? ' <span class="small minus">Лимит достигнут — расширите площадь</span>' : '') +
@@ -672,7 +708,7 @@ function renderDev() {
     '<hr class="sep">' +
 
     '<b>Финансы</b><br>' +
-    '<span class="small">Кредит 100 000 ₽, к возврату 105 000 ₽. Проценты: 0,07%/день от текущего долга.</span><br>' +
+    '<span class="small">Кредит 100 000 ₽, к возврату 105 000 ₽. Проценты: 0,03%/день от текущего долга.</span><br>' +
     '<button onclick="credit()">🏦 Взять кредит</button>' +
     '<button class="warn" onclick="repay()" ' + (S.debt <= 0 ? 'disabled' : '') + '>Погасить долг</button>' +
     (S.debt > 0 ? ' <span class="small">Долг: ' + fmt(S.debt) + ' ₽</span>' : '');
