@@ -471,6 +471,7 @@ function sanitize() {
   S.co = Array.isArray(S.co) ? S.co : [];
   S.history = Array.isArray(S.history) ? S.history : [];
   if (!Array.isArray(S.cats)) S.cats = [];
+  if (S.tab === 'sup' && !S.suppliers) S.tab = 'game';
   ITEMS.forEach((it, i) => {
     const c = S.cats[i] || (S.cats[i] = { stock: 0, price: it.m, m: it.m, pend: [], soldYesterday: 0 });
     c.stock = Math.max(0, Math.floor(Number(c.stock) || 0));
@@ -501,7 +502,7 @@ function render() {
         sup  = document.getElementById('page-sup'),
         dev  = document.getElementById('page-dev'),
         rep  = document.getElementById('page-rep');
-  const tab = S.suppliers > 0 ? S.tab : 'game';
+  const tab = S.tab;
   game.style.display = tab === 'game' ? '' : 'none';
   sup.style.display  = tab === 'sup'  ? '' : 'none';
   dev.style.display  = tab === 'dev'  ? '' : 'none';
