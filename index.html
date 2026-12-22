@@ -404,21 +404,46 @@ function renderGame() {
 
 function renderRep() {
   const H = S.history || [];
-  let h = '<tr><th>День</th><th>Выручка</th><th>Закупки</th><th>Зарплаты</th><th>Аренда</th><th>Реклама</th><th>Найм</th><th>Расширение</th><th>Налог</th><th>Проценты</th><th>Прибыль</th></tr>';
-  [...H].reverse().forEach(r => {
-    h += '<tr><td>' + dstr(r.d) + '</td>' +
-      '<td class="plus">+' + fmt(r.rev) + '</td>' +
-      '<td class="minus">−' + fmt(r.pur) + '</td>' +
-      '<td class="minus">−' + fmt(r.sal) + '</td>' +
-      '<td class="minus">−' + fmt(r.rent) + '</td>' +
-      '<td class="minus">−' + fmt(r.ads) + '</td>' +
-      '<td class="minus">−' + fmt(r.hire || 0) + '</td>' +
-      '<td class="minus">−' + fmt(r.exp || 0) + '</td>' +
-      '<td class="minus">−' + fmt(r.tax) + '</td>' +
-      '<td class="minus">−' + fmt(r.interest || 0) + '</td>' +
-      '<td class="' + (r.profit >= 0 ? 'plus' : 'minus') + '"><b>' + (r.profit >= 0 ? '+' : '−') + fmt(Math.abs(r.profit)) + '</b></td></tr>';
+  const box = document.querySelector('#page-rep .panel');
+  box.innerHTML = '<b>Отчёт по дням</b><div style="overflow-x:auto;"><table id="reptab"></table></div><div id="repsum" style="margin-top:12px; font-size:13px;"></div>';
+
+  const rows = [
+    { n: 'Выручка',     k: 'rev',      s: '+', cls: 'plus'  },
+    { n: 'Закупки',     k: 'pur',      s: '−', cls: 'minus' },
+    { n: 'Зарплаты',    k: 'sal',      s: '−', cls: 'minus' },
+    { n: 'Аренда',      k: 'rent',     s: '−', cls: 'minus' },
+    { n: 'Реклама',     k: 'ads',      s: '−', cls: 'minus' },
+    { n: 'Найм',        k: 'hire',     s: '−', cls: 'minus' },
+    { n: 'Расширение',  k: 'exp',      s: '−', cls: 'minus' },
+    { n: 'Налог',       k: 'tax',      s: '−', cls: 'minus' },
+    { n: 'Проценты',    k: 'interest', s: '−', cls: 'minus' }
+  ];
+
+  let h = '<tr><th style="text-align:left;">Статья</th>';
+  H.forEach(r => { h += '<th>' + dstr(r.d) + '</th>'; });
+  h += '<th>Итого</th></tr>';
+
+  rows.forEach(row => {
+    h += '<tr><td style="text-align:left;">' + row.n + '</td>';
+    let sum = 0;
+    H.forEach(r => {
+      const v = r[row.k] || 0;
+      sum += v;
+      h += '<td>' + (v > 0 ? row.s + fmt(v) : '·') + '</td>';
+    });
+    h += '<td class="' + row.cls + '"><b>' + (sum > 0 ? row.s + fmt(sum) : '·') + '</b></td></tr>';
   });
-  if (!H.length) h += '<tr><td colspan="11">Отчётных периодов пока нет — завершите первый день.</td></tr>';
+
+  // Итоговая прибыль — отдельной строкой
+  h += '<tr><td style="text-align:left;"><b>Прибыль</b></td>';
+  let total = 0;
+  H.forEach(r => {
+    total += r.profit;
+    h += '<td class="' + (r.profit >= 0 ? 'plus' : 'minus') + '"><b>' + (r.profit >= 0 ? '+' : '−') + fmt(Math.abs(r.profit)) + '</b></td>';
+  });
+  h += '<td class="' + (total >= 0 ? 'plus' : 'minus') + '"><b>' + (total >= 0 ? '+' : '−') + fmt(Math.abs(total)) + '</b></td></tr>';
+
+  if (!H.length) h = '<tr><td>Отчётных периодов пока нет — завершите первый день.</td></tr>';
   document.getElementById('reptab').innerHTML = h;
 
   const last7 = H.slice(-7);
