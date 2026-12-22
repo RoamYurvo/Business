@@ -126,10 +126,10 @@ let S = {
 
 const fmt = n => Math.round(n).toLocaleString('ru-RU');
 const capV = () => S.area * 20 + S.keepers * 60;
-const usedV = () => S.cats.reduce((s, c) => {
+const usedV = () => S.cats.reduce((s, c, i) => {
   const stock = Number(c.stock) || 0;
   const pend = (c.pend || []).reduce((a, p) => a + (Number(p.q) || 0), 0);
-  const v = Number(c.v) || 0;
+  const v = ITEMS[i] ? Number(ITEMS[i].v) || 0 : 0;
   return s + (stock + pend) * v;
 }, 0);
 const maxO = () => S.keepers ? 200 : 60;
