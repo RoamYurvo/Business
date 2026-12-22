@@ -1,63 +1,64 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
-<title>Автозапчасти: Бизнес-симулятор</title>
-<style>
-  body { font-family: 'Segoe UI', Arial, sans-serif; background: #1e2229; color: #e8e8e8; margin: 0; padding: 16px; }
-  h1 { font-size: 22px; color: #ffd54f; margin: 0 0 8px; }
-  h3 { color: #aaa; margin: 14px 0 6px; }
-  .top { display: flex; gap: 18px; flex-wrap: wrap; background: #2a2f38; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; }
-  table { border-collapse: collapse; width: 100%; background: #2a2f38; border-radius: 8px; overflow: hidden; }
-  th, td { padding: 5px 7px; text-align: center; border-bottom: 1px solid #3a404a; font-size: 13px; }
-  th { background: #343b46; }
-  input { width: 64px; background: #1e2229; color: #fff; border: 1px solid #4a5260; border-radius: 4px; padding: 3px; text-align: center; }
-  select { background: #1e2229; color: #fff; border: 1px solid #4a5260; border-radius: 4px; padding: 4px; }
-  button { background: #3d5afe; color: #fff; border: none; border-radius: 5px; padding: 6px 12px; cursor: pointer; font-size: 13px; margin: 2px; transition: 0.2s; }
-  button:hover { background: #546cff; }
-  .buy { background: #2196f3; }
-  .ok { background: #43a047; }
-  .warn { background: #f57c00; }
-  .panel { background: #2a2f38; border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
-  .small { color: #9aa4b0; font-size: 12px; }
-  .plus { color: #a5d6a7; }
-  .minus { color: #ff8a80; }
-  .gold { color: #ffd54f; }
-  .ev { background: #2a2f38; border-left: 3px solid #ffd54f; border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: 13px; }
-  #log { background: #111; border-radius: 8px; padding: 10px; font-size: 13px; max-height: 240px; overflow-y: auto; }
-  #log div { padding: 3px 0; border-bottom: 1px dashed #333; }
-</style>
+  <meta charset="utf-8">
+  <title>Автозапчасти: Бизнес-симулятор</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #1e2229; color: #e8e8e8; margin: 0; padding: 16px; }
+    h1 { font-size: 22px; color: #ffd54f; margin: 0 0 8px; }
+    h3 { color: #aaa; margin: 14px 0 6px; }
+    .top { display: flex; gap: 18px; flex-wrap: wrap; background: #2a2f38; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; }
+    table { border-collapse: collapse; width: 100%; background: #2a2f38; border-radius: 8px; overflow: hidden; }
+    th, td { padding: 5px 7px; text-align: center; border-bottom: 1px solid #3a404a; font-size: 13px; }
+    th { background: #343b46; }
+    input { width: 64px; background: #1e2229; color: #fff; border: 1px solid #4a5260; border-radius: 4px; padding: 3px; text-align: center; }
+    select { background: #1e2229; color: #fff; border: 1px solid #4a5260; border-radius: 4px; padding: 4px; }
+    button { background: #3d5afe; color: #fff; border: none; border-radius: 5px; padding: 6px 12px; cursor: pointer; font-size: 13px; margin: 2px; transition: 0.2s; }
+    button:hover { background: #546cff; }
+    .buy { background: #2196f3; }
+    .ok { background: #43a047; }
+    .warn { background: #f57c00; }
+    .panel { background: #2a2f38; border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
+    .small { color: #9aa4b0; font-size: 12px; }
+    .plus { color: #a5d6a7; }
+    .minus { color: #ff8a80; }
+    .gold { color: #ffd54f; }
+    .ev { background: #2a2f38; border-left: 3px solid #ffd54f; border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: 13px; }
+    #log { background: #111; border-radius: 8px; padding: 10px; font-size: 13px; max-height: 240px; overflow-y: auto; }
+    #log div { padding: 3px 0; border-bottom: 1px dashed #333; }
+  </style>
 </head>
 <body>
 
-<h1>🏪 Автозапчасти: Бизнес-симулятор</h1>
+  <h1>🏪 Автозапчасти: Бизнес-симулятор</h1>
 
-<div class="top" id="top"></div>
+  <div class="top" id="top"></div>
 
-<div class="panel">
-  <b>Каталог и закупки</b>
-  <table id="cat"></table>
-  
-  <div style="display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap;">
-    Поставщик: 
-    <select id="sup" onchange="S.sup = +this.value; save(); render();"></select>
-    <span id="cartinfo" class="gold"></span>
-    <button class="buy" onclick="placeOrder()">🛒 Оформить заказ</button>
+  <div class="panel">
+    <b>Каталог и закупки</b>
+    <table id="cat"></table>
+    
+    <div style="display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap;">
+      Поставщик: 
+      <select id="sup" onchange="S.sup = +this.value; save(); render();"></select>
+      <span id="cartinfo" class="gold"></span>
+      <button class="buy" onclick="placeOrder()">🛒 Оформить заказ</button>
+    </div>
+    <div id="cartwarn" class="small"></div>
   </div>
-  <div id="cartwarn" class="small"></div>
-</div>
 
-<div id="events"></div>
-<div class="panel" id="dev"></div>
+  <div id="events"></div>
+  <div class="panel" id="dev"></div>
 
-<button class="ok" style="font-size: 16px; padding: 12px 24px;" onclick="endDay()">Завершить день</button>
+  <button class="ok" style="font-size: 16px; padding: 12px 24px;" onclick="endDay()">Завершить день</button>
 
-<h3>Журнал</h3>
-<div id="log"></div>
+  <h3>Журнал</h3>
+  <div id="log"></div>
 
 <script>
-const M = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-
+// ---------------------------------------------------------
+// 📦 НАСТРОЙКИ ТОВАРОВ — МЕНЯЙ ТОЛЬКО ЗДЕСЬ
+// ---------------------------------------------------------
 const ITEMS = [
   { n: 'Масляный фильтр', b: 200, m: 400, v: 0.1, d: 9, c: 'care' },
   { n: 'Воздушный фильтр', b: 260, m: 480, v: 0.3, d: 6, c: 'care' },
@@ -68,7 +69,7 @@ const ITEMS = [
   { n: 'Шаровая опора', b: 480, m: 850, v: 0.5, d: 4, c: 'susp' },
   { n: 'Свечи зажигания (×4)', b: 750, m: 1250, v: 0.3, d: 5, c: 'care' },
   { n: 'Ремень ГРМ', b: 850, m: 1350, v: 0.3, d: 3, c: 'care' },
-  { n: 'Масло в ДВС, 4 л', b: 2300, m: 2950, v: 1.2, d: 6, c: 'oil' },
+  { n: 'Масло в ДВС', b: 2300, m: 2950, v: 1.2, d: 6, c: 'oil' },
   { n: 'Масло трансмиссионное, 1 л', b: 420, m: 620, v: 0.4, d: 3, c: 'oil' },
   { n: 'Антифриз, 5 кг', b: 550, m: 900, v: 1.5, d: 4, c: 'anti' },
   { n: 'АКБ 60 А·ч', b: 6800, m: 9200, v: 4, d: 2, c: 'akb' },
@@ -84,6 +85,9 @@ const SUP = [
   { n: 'Экспресс (+18%, завтра)', k: 1.18, d: 1, min: 0 }
 ];
 
+// ---------------------------------------------------------
+// 💼 СОСТОЯНИЕ ИГРЫ
+// ---------------------------------------------------------
 let S = {
   money: 250000, debt: 0, day: 0, area: 6,
   sellers: 0, keepers: 0, rep: 20, sup: 1, ads: 0,
@@ -98,11 +102,13 @@ const usedV = () => S.cats.reduce((s, c) => s + (c.stock + c.pend.reduce((a, p) 
 const maxO = () => S.keepers ? 200 : 60;
 const capS = () => 10 + S.sellers * 30;
 
+const M = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const dstr = d => {
   const x = new Date(2026, 11, 1 + d);
   return x.getDate() + ' ' + M[x.getMonth()];
 };
 
+// Сезонность
 function season(c, m) {
   const w = [11, 0, 1, 2].includes(m);
   const a = [8, 9, 10].includes(m);
@@ -239,11 +245,4 @@ function placeOrder() {
     return;
   }
   if (cost > S.money) {
-    log('<span class="minus">Не хватает денег: нужно ' + fmt(cost) + ', есть ' + fmt(S.money) + '.</span>');
-    return;
-  }
-
-  S.money -= cost;
-  for (const k in tmp) S.cats[k].pend.push({ q: tmp[k], d: sup.d });
-  S.cart = {};
-  log('📦 Заказ у «' + sup.
+    log('<span class="minus
