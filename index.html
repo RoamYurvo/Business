@@ -468,45 +468,60 @@ function renderDev() {
 
 function renderRep() {
   const H = S.history || [];
+  const box = document.querySelector('#page-rep .panel');
+  box.innerHTML = '<b>Отчёт по дням (статьи × даты)</b><div style="overflow-x:auto;"><table id="reptab"></table></div><div id="repsum" style="margin-top:12px; font-size:13px;"></div>';
+
+  // Последние 7 дней, новые слева
+  const days = H.slice(-7).reverse();
+
+  // Накопители: текущий месяц и текущий год
+  const cur = new Date(2026, 11, 1 + S.day);
+  const cm = cur.getMonth(), cy = cur.getFullYear();
+  const monthRows = H.filter(r => { const x = new Date(2026, 11, 1 + r.d); return x.getFullYear() === cy && x.getMonth() === cm; });
+  const yearRows  = H.filter(r => { const x = new Date(2026, 11, 1 + r.d); return x.getFullYear() === cy; });
 
   const rows = [
-    { n: 'Выручка',     k: 'rev',      s: '+', cls: 'plus'  },
-    { n: 'Закупки',     k: 'pur',      s: '−', cls: 'minus' },
-    { n: 'Зарплаты',    k: 'sal',      s: '−', cls: 'minus' },
-    { n: 'Аренда',      k: 'rent',     s: '−', cls: 'minus' },
-    { n: 'Реклама',     k: 'ads',      s: '−', cls: 'minus' },
-    { n: 'Найм',        k: 'hire',     s: '−', cls: 'minus' },
-    { n: 'Расширение',  k: 'exp',      s: '−', cls: 'minus' },
-    { n: 'Налог',       k: 'tax',      s: '−', cls: 'minus' },
-    { n: 'Проценты',    k: 'interest', s: '−', cls: 'minus' }
+    { n: 'Выручка',    k: 'rev',      s: '+', cls: 'plus'  },
+    { n: 'Закупки',    k: 'pur',      s: '−', cls: 'minus' },
+    { n: 'Зарплаты',   k: 'sal',      s: '−', cls: 'minus' },
+    { n: 'Аренда',     k: 'rent',     s: '−', cls: 'minus' },
+    { n: 'Реклама',    k: 'ads',      s: '−', cls: 'minus' },
+    { n: 'Найм',       k: 'hire',     s: '−', cls: 'minus' },
+    { n: 'Расширение', k: 'exp',      s: '−', cls: 'minus' },
+    { n: 'Налог',      k: 'tax',      s: '−', cls: 'minus' },
+    { n: 'Проценты',   k: 'interest', s: '−', cls: 'minus' }
   ];
 
   let h = '<tr><th style="text-align:left;">Статья</th>';
-  H.forEach(r => { h += '<th>' + dstr(r.d) + '</th>'; });
-  h += '<th>Итого</th></tr>';
+  days.forEach(r => { h += '<th>' + dstr(r.d) + '</th>'; });
+  h += '<th>Месяц · ' + M[cm] + '</th><th>Год · ' + cy + '</th></tr>';
 
   rows.forEach(row => {
     h += '<tr><td style="text-align:left;">' + row.n + '</td>';
-    let sum = 0;
-    H.forEach(r => {
+    days.forEach(r => {
       const v = r[row.k] || 0;
-      sum += v;
       h += '<td>' + (v > 0 ? row.s + fmt(v) : '·') + '</td>';
     });
-    h += '<td class="' + row.cls + '"><b>' + (sum > 0 ? row.s + fmt(sum) : '·') + '</b></td></tr>';
+    const ms = monthRows.reduce((a, r) => a + (r[row.k] || 0), 0);
+    const ys = yearRows.reduce((a, r) => a + (r[row.k] || 0), 0);
+    h += '<td class="' + row.cls + '"><b>' + (ms > 0 ? row.s + fmt(ms) : '·') + '</b></td>';
+    h += '<td class="' + row.cls + '"><b>' + (ys > 0 ? row.s + fmt(ys) : '·') + '</b></td></tr>';
   });
 
+  // Прибыль: по дням, за месяц, за год
   h += '<tr><td style="text-align:left;"><b>Прибыль</b></td>';
-  let total = 0;
-  H.forEach(r => {
-    total += r.profit;
+  days.forEach(r => {
     h += '<td class="' + (r.profit >= 0 ? 'plus' : 'minus') + '"><b>' + (r.profit >= 0 ? '+' : '−') + fmt(Math.abs(r.profit)) + '</b></td>';
   });
-  h += '<td class="' + (total >= 0 ? 'plus' : 'minus') + '"><b>' + (total >= 0 ? '+' : '−') + fmt(Math.abs(total)) + '</b></td></tr>';
+  const mp = monthRows.reduce((a, r) => a + r.profit, 0);
+  const yp = yearRows.reduce((a, r) => a + r.profit, 0);
+  h += '<td class="' + (mp >= 0 ? 'plus' : 'minus') + '"><b>' + (mp >= 0 ? '+' : '−') + fmt(Math.abs(mp)) + '</b></td>';
+  h += '<td class="' + (yp >= 0 ? 'plus' : 'minus') + '"><b>' + (yp >= 0 ? '+' : '−') + fmt(Math.abs(yp)) + '</b></td></tr>';
 
   if (!H.length) h = '<tr><td>Отчётных периодов пока нет — завершите первый день.</td></tr>';
   document.getElementById('reptab').innerHTML = h;
 
+  // Сводка за последние 7 дней
   const last7 = H.slice(-7);
   if (last7.length) {
     const t = k => last7.reduce((s, r) => s + (r[k] || 0), 0);
