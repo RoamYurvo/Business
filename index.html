@@ -126,7 +126,12 @@ let S = {
 
 const fmt = n => Math.round(n).toLocaleString('ru-RU');
 const capV = () => S.area * 20 + S.keepers * 60;
-const usedV = () => S.cats.reduce((s, c) => s + (c.stock + c.pend.reduce((a, p) => a + p.q, 0)) * c.v, 0);
+const usedV = () => S.cats.reduce((s, c) => {
+  const stock = Number(c.stock) || 0;
+  const pend = (c.pend || []).reduce((a, p) => a + (Number(p.q) || 0), 0);
+  const v = Number(c.v) || 0;
+  return s + (stock + pend) * v;
+}, 0);
 const maxO = () => S.keepers ? 200 : 60;
 const capS = () => 10 + S.sellers * 30;
 // Лимиты персонала: на каждые 6 м² — не более 3 продавцов и 1 кладовщика
@@ -363,16 +368,39 @@ function showTab(t) {
 }
 
 function save() { localStorage.setItem('larek2', JSON.stringify(S)); }
+function sanitize() {
+  S.money = Number(S.money) || 0;
+  S.debt = Number(S.debt) || 0;
+  S.area = Number(S.area) || 6;
+  S.sellers = Number(S.sellers) || 0;
+  S.keepers = Number(S.keepers) || 0;
+  S.rep = Number(S.rep) || 20;
+  S.ads = Number(S.ads) || 0;
+  S.revAcc = Number(S.revAcc) || 0;
+  S.purAcc = Number(S.purAcc) || 0;
+  S.hireAcc = Number(S.hireAcc) || 0;
+  S.expAcc = Number(S.expAcc) || 0;
+  S.cart = S.cart || {};
+  S.co = Array.isArray(S.co) ? S.co : [];
+  S.history = Array.isArray(S.history) ? S.history : [];
+  if (!Array.isArray(S.cats)) S.cats = [];
+  ITEMS.forEach((it, i) => {
+    const c = S.cats[i] || (S.cats[i] = { stock: 0, price: it.m, m: it.m, pend: [], soldYesterday: 0 });
+    c.stock = Math.max(0, Math.floor(Number(c.stock) || 0));
+    c.price = Number(c.price) || it.m;
+    c.m = Number(c.m) || it.m;
+    c.soldYesterday = Number(c.soldYesterday) || 0;
+    c.pend = (Array.isArray(c.pend) ? c.pend : [])
+      .filter(p => p && Number(p.q) > 0)
+      .map(p => ({ q: Math.floor(Number(p.q)), d: Number(p.d) || 1 }));
+  });
+}
+
 function load() {
   const s = localStorage.getItem('larek2');
   if (s) {
     S = JSON.parse(s);
-    // совместимость со старыми сохранениями
-    if (!S.history) S.history = [];
-    if (S.revAcc === undefined) S.revAcc = 0;
-    if (S.purAcc === undefined) S.purAcc = 0;
-    if (S.hireAcc === undefined) S.hireAcc = 0;
-    if (S.expAcc === undefined) S.expAcc = 0;
+    sanitize();
     if (!S.tab) S.tab = 'game';
   } else {
     newEvents();
