@@ -614,6 +614,7 @@ function renderFactory(e){
     const lg = document.getElementById('log');
     if(lg){ const d=document.createElement('div'); d.innerHTML=dstr(S.day)+': '+S.lastMsg; lg.prepend(d); }
   }
+}  
 function setSellPrice(v){
   const e = S.enterprises[S.activeEnt];
   if(!e) return;
