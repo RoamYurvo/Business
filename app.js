@@ -21,6 +21,7 @@ function newEnt(type){
     equip:{ conveyor:0, tech:0 },
     supplierChoice:'raw',
     autoSell:true,
+    sellPrice:0,
     cart:{}, draft:{}, rec:{}, draftSup:1,
     co:[], ws:null,
     revAcc:0, purAcc:0, hireAcc:0, expAcc:0,
@@ -125,6 +126,7 @@ function sanitize(){
     e.co = Array.isArray(e.co)?e.co:[];
     e.history = Array.isArray(e.history)?e.history:[];
     if(e.autoSell === undefined) e.autoSell = true;
+    if(e.sellPrice === undefined) e.sellPrice = 0;
   });
   S.history = Array.isArray(S.history)?S.history:[];
   S.pricePct = Math.max(-50,Math.min(200,Number(S.pricePct)||0));
@@ -583,8 +585,16 @@ function renderFactory(e){
   }
 
   const uc = unitCost(e);
+  const uc = unitCost(e);
+  const marketPrice = isSaw ? RAW.wood.m : (recipe ? (RAW[recipe.out]?RAW[recipe.out].m:ITEMS[0].m) : ITEMS[0].m);
+  const curPrice = (e.sellPrice && e.sellPrice>0) ? e.sellPrice : marketPrice;
+  const belowCost = curPrice < uc.total;
   h += '<hr class="sep"><b>Готовая продукция</b>'+
     '<div class="small">Себестоимость 1 ед.: сырьё '+fmt(uc.raw)+' ₽ + труд '+fmt(uc.labor)+' ₽ + энергия '+fmt(uc.energy)+' ₽ + амортизация '+fmt(uc.amort)+' ₽ = <b>'+fmt(uc.total)+' ₽</b></div>'+
+    '<div style="margin:8px 0;">Цена продажи: <input type="number" min="0" step="10" value="'+curPrice+'" onchange="setSellPrice(this.valueAsNumber||0)"> ₽ '+
+      '<span class="small">(рынок: '+fmt(marketPrice)+' ₽, себестоимость: '+fmt(uc.total)+' ₽)</span>'+
+      (belowCost?' <span class="minus">⚠️ ниже себестоимости</span>':' <span class="plus">✔ прибыльно</span>')+
+    '</div>'+
     '<div style="overflow-x:auto;"><table><tr><th>Продукт</th><th>Остаток</th><th>Себестоимость</th><th>Цена</th><th>Маржа</th></tr>';
   const price = isSaw ? RAW.wood.m : (recipe ? (RAW[recipe.out]?RAW[recipe.out].m:ITEMS[0].m) : ITEMS[0].m);
   const marg = Math.round((price/uc.total - 1)*100);
@@ -605,7 +615,12 @@ function renderFactory(e){
     if(lg){ const d=document.createElement('div'); d.innerHTML=dstr(S.day)+': '+S.lastMsg; lg.prepend(d); }
   }
 }
-
+function setSellPrice(v){
+  const e = S.enterprises[S.activeEnt];
+  if(!e) return;
+  e.sellPrice = Math.max(0, Math.floor(v)||0);
+  save(); render();
+}
 function factoryBuyRaw(){
   const e = S.enterprises[S.activeEnt];
   if(e.type==='sawmill'){
@@ -751,10 +766,20 @@ function endDayFactory(e){
         prodQty += recipe.q;
       }
     }
+        if(e.autoSell){
+      const n = e.prodStock['wood']||0;
+      if(n>0){
+        const market = RAW.wood.m;
+        const price = (e.sellPrice && e.sellPrice>0) ? e.sellPrice : market;
+        rev += n*price;
+        e.prodStock['wood']=0;
+      }
+    }
     if(recipe && e.autoSell){
       const n = e.prodStock[recipe.out]||0;
       if(n>0){
-        const price = RAW[recipe.out]?RAW[recipe.out].m:ITEMS[0].m;
+        const market = RAW[recipe.out]?RAW[recipe.out].m:ITEMS[0].m;
+        const price = (e.sellPrice && e.sellPrice>0) ? e.sellPrice : market;
         rev += n*price;
         e.prodStock[recipe.out]=0;
       }
