@@ -536,12 +536,24 @@ function renderFactory(e){
     producers.forEach(f=>{ opt += '<option value="'+f.id+'"'+(e.supplierChoice==f.id?' selected':'')+'>'+ENT_TYPES[f.type].icon+' '+f.title+'</option>'; });
     h += '<div style="margin:8px 0;">Поставщик сырья: <select onchange="S.enterprises['+S.activeEnt+'].supplierChoice=this.value;save();render()">'+opt+'</select></div>';
 
-    h += '<b>Склад сырья</b><div style="overflow-x:auto;"><table><tr><th>Сырьё</th><th>Остаток</th><th>Заказать</th></tr>';
+    const prodEnt = (e.supplierChoice && e.supplierChoice!=='raw')
+      ? S.enterprises.find(x=>x.id==+e.supplierChoice)
+      : null;
+    let prodKey = null;
+    if(prodEnt){
+      if(prodEnt.type==='sawmill') prodKey = 'wood';
+      else if(prodEnt.type==='paper') prodKey = 'paper';
+      else if(prodEnt.type==='steel') prodKey = 'steel';
+      else if(prodEnt.type==='rubber') prodKey = 'rubber';
+      else if(prodEnt.type==='oilfilter') prodKey = 'oilfilter';
+    }
+    h += '<b>Склад сырья</b><div style="overflow-x:auto;"><table><tr><th>Сырьё</th><th>Остаток</th><th>У поставщика</th><th>Заказать</th></tr>';
     const raws = Object.keys(recipe?recipe.need:{});
     raws.forEach(r=>{
       const meta = RAW[r] || (r==='ore'?{n:'Железная руда',unit:'т'}:r==='latex'?{n:'Каучук',unit:'кг'}:{n:r,unit:'ед.'});
       const st = e.rawStock[r]||0;
-      h += '<tr><td style="text-align:left">'+meta.n+'</td><td>'+st+'</td>'+
+      const have = (prodEnt && prodKey===r) ? (prodEnt.prodStock[prodKey]||0) : '—';
+      h += '<tr><td style="text-align:left">'+meta.n+'</td><td>'+st+'</td><td>'+have+'</td>'+
         '<td><input type="number" min="0" value="'+(e.cart['raw_'+r]||0)+'" onchange="S.enterprises['+S.activeEnt+'].cart[\'raw_'+r+'\']=Math.max(0,this.valueAsNumber);render()"></td></tr>';
     });
     h += '</table></div>';
@@ -583,34 +595,71 @@ function factoryBuyRaw(){
   const recipe = RECIPES[e.type];
   const raws = Object.keys(recipe?recipe.need:{});
 
-  let totalQty=0, totalCost=0;
   const supplier = e.supplierChoice;
-  let disc = 1;
-  if(supplier && supplier!=='raw'){
-    const f = S.enterprises.find(x=>x.id==+supplier);
-    if(f) disc = 0.6;
+  const prodEnt = (supplier && supplier!=='raw')
+    ? S.enterprises.find(x=>x.id==+supplier)
+    : null;
+
+  // определяем, что именно производит поставщик
+  let prodKey = null;
+  if(prodEnt){
+    if(prodEnt.type==='sawmill') prodKey = 'wood';
+    else if(prodEnt.type==='paper') prodKey = 'paper';
+    else if(prodEnt.type==='steel') prodKey = 'steel';
+    else if(prodEnt.type==='rubber') prodKey = 'rubber';
+    else if(prodEnt.type==='oilfilter') prodKey = 'oilfilter';
   }
+
+  let totalQty=0, totalCost=0, needFromSupplier=0;
 
   for(const r of raws){
     const q = e.cart['raw_'+r]||0;
-    if(q>0){
+    if(q<=0) continue;
+    totalQty += q;
+
+    if(prodEnt && prodKey===r){
+      // покупаем у производителя: цена 60% от базовой (скидка 40%)
+      const price = (RAW[r]?RAW[r].b:1000)*0.6;
+      totalCost += q*price;
+      needFromSupplier += q;
+    } else {
+      // склад сырья: базовая цена
       const price = RAW[r]?RAW[r].b:1000;
-      totalCost += q*price*disc;
-      totalQty += q;
+      totalCost += q*price;
     }
   }
+
   if(totalQty<=0){ log('⚠️ Не указано количество сырья.'); save(); render(); return; }
-  if(supplier!=='raw'){
-    const f = S.enterprises.find(x=>x.id==+supplier);
-    if(f && totalCost<5000000){
-      log('⚠️ Минимальная партия у производителя — 5 000 000 ₽.');
+
+  // проверка минимальной партии у производителя
+  if(prodEnt && needFromSupplier>0 && totalCost<5000000){
+    log('⚠️ Минимальная партия у производителя — 5 000 000 ₽.');
+    save(); render(); return;
+  }
+
+  // проверка наличия у производителя
+  if(prodEnt && needFromSupplier>0){
+    const have = prodEnt.prodStock[prodKey]||0;
+    if(have < needFromSupplier){
+      log('⚠️ У поставщика «'+prodEnt.title+'» недостаточно товара: есть '+have+', нужно '+needFromSupplier+'.');
       save(); render(); return;
     }
   }
+
   if(totalHoldingCash()<totalCost){ log('⚠️ Не хватает денег на сырьё.'); save(); render(); return; }
 
   payFromHolding(e, totalCost);
   e.purAcc += totalCost;
+
+  // списываем у производителя и переводим ему деньги
+  if(prodEnt && needFromSupplier>0){
+    prodEnt.prodStock[prodKey] -= needFromSupplier;
+    const paid = Math.round(needFromSupplier * (RAW[prodKey]?RAW[prodKey].b:1000) * 0.6);
+    prodEnt.money += paid;
+    prodEnt.revAcc += paid;
+    log('📥 Завод «'+e.title+'» купил у «'+prodEnt.title+'»: '+needFromSupplier+' ед. на '+fmt(paid)+' ₽.');
+  }
+
   for(const r of raws){
     const q=e.cart['raw_'+r]||0;
     if(q>0){ e.rawStock[r]=(e.rawStock[r]||0)+q; }
@@ -702,8 +751,7 @@ function endDayFactory(e){
       e.prodStock['wood'] = (e.prodStock['wood']||0) + qty;
       prodQty = qty;
     }
-    const n = e.prodStock['wood']||0;
-    if(n>0){ rev += n*RAW.wood.m; e.prodStock['wood']=0; }
+    // древесина остаётся на складе лесопилки — её закупают заводы вручную
   } else {
     const recipe = RECIPES[e.type];
     if(recipe && (e.equip.conveyor||0)>0){
