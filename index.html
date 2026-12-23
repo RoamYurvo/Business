@@ -624,8 +624,7 @@ function factoryBuyRaw(){
     const q = e.cart['raw_'+r]||0;
     if(q>0){
       const price = RAW[r]?RAW[r].b:1000;
-      let c = q*price*disc;
-      totalCost += c;
+      totalCost += q*price*disc;
       totalQty += q;
     }
   }
@@ -644,32 +643,6 @@ function factoryBuyRaw(){
     const q=e.cart['raw_'+r]||0;
     if(q>0){ e.rawStock[r]=(e.rawStock[r]||0)+q; }
   }
-  e.cart={};
-  log('🚚 Закуплено сырьё на '+fmt(totalCost)+' ₽.');
-  save(); render();
-}
-
-  for(const r of raws){
-    const q = e.cart['raw_'+r]||0;
-    if(q>0){
-      const price = isSaw
-        ? (r==='labour'? 500 : 15000)
-        : (RAW[r]?RAW[r].b:1000);
-      let c = q*price*disc;
-      if(supplier!=='raw' && totalCost + c < 5000000) disc = 1; // минимальная партия
-      totalCost += c;
-      totalQty += q;
-    }
-  }
-  if(totalQty<=0){ log('⚠️ Не указано количество сырья.'); save(); render(); return; }
-  if(supplier!=='raw'){
-    const f = S.enterprises.find(x=>x.id==+supplier);
-    if(f && totalCost<5000000){ log('⚠️ Минимальная партия у производителя — 5 000 000 ₽.'); save(); render(); return; }
-  }
-  if(totalCost>e.money){ log('⚠️ Не хватает денег на сырьё.'); save(); render(); return; }
-
-  e.money -= totalCost; e.purAcc += totalCost;
-  for(const r of raws){ const q=e.cart['raw_'+r]||0; if(q>0){ e.rawStock[r]=(e.rawStock[r]||0)+q; } }
   e.cart={};
   log('🚚 Закуплено сырьё на '+fmt(totalCost)+' ₽.');
   save(); render();
@@ -714,6 +687,88 @@ function endDay(){
   });
   S.day++;
   save(); render();
+}
+
+function endDayShop(e){
+  e.cats.forEach((c,ix)=>{
+    c.pend = c.pend.filter(p=>{ p.d--; if(p.d<=0){ c.stock+=p.q; return false; } return true; });
+  });
+  let rev=0;
+  e.cats.forEach((c,i)=>{
+    const sold = Math.min(c.stock, Math.floor(ITEMS[i].d*(0.8+Math.random()*0.4)));
+    c.stock -= sold; c.soldYesterday=sold;
+    rev += sold*c.price;
+  });
+  const sal = e.sellers*1800 + e.keepers*1500 + e.suppliers*2000;
+  const rent = e.area*400;
+  const tax = rev*0.06;
+  const profit = rev - sal - rent - e.ads - tax - e.hireAcc - e.expAcc;
+  e.money += profit;
+  e.history.push({d:S.day, rev, pur:e.purAcc, sal, rent, ads:e.ads, tax, interest:0, hire:e.hireAcc, exp:e.expAcc, profit});
+  e.hireAcc=0; e.expAcc=0; e.revAcc=0; e.purAcc=0;
+  log('— '+dstr(S.day)+': магазин — выручка '+fmt(rev)+' ₽, прибыль '+(profit>=0?'+':'−')+fmt(Math.abs(profit))+' ₽');
+}
+
+function endDayWholesale(e){
+  let rev=0;
+  for(const k in e.prodStock){
+    const n = e.prodStock[k]||0;
+    if(n>0){ rev += n*Math.round(ITEMS[k].m*0.7); e.prodStock[k]=0; }
+  }
+  const rent = e.area*400;
+  const tax = rev*0.06;
+  const profit = rev - rent - tax - e.hireAcc - e.expAcc;
+  e.money += profit;
+  e.history.push({d:S.day, rev, pur:e.purAcc, sal:0, rent, ads:0, tax, interest:0, hire:e.hireAcc, exp:e.expAcc, profit});
+  e.hireAcc=0; e.expAcc=0; e.revAcc=0; e.purAcc=0;
+  log('— '+dstr(S.day)+': опт — выручка '+fmt(rev)+' ₽, прибыль '+(profit>=0?'+':'−')+fmt(Math.abs(profit))+' ₽');
+}
+
+function endDayFactory(e){
+  const isSaw = e.type==='sawmill';
+  let rev=0, prodQty=0;
+
+  if(isSaw){
+    if(e.workers>0 && (e.equip.tech||0)>0){
+      const qty = e.workers*5;
+      e.prodStock['wood'] = (e.prodStock['wood']||0) + qty;
+      prodQty = qty;
+    }
+    const n = e.prodStock['wood']||0;
+    if(n>0){ rev += n*RAW.wood.m; e.prodStock['wood']=0; }
+  } else {
+    const recipe = RECIPES[e.type];
+    if(recipe && (e.equip.conveyor||0)>0){
+      const batches = e.equip.conveyor;
+      for(let b=0;b<batches;b++){
+        let can = true;
+        for(const r in recipe.need){
+          if((e.rawStock[r]||0) < recipe.need[r]){ can=false; break; }
+        }
+        if(!can) break;
+        for(const r in recipe.need){ e.rawStock[r] -= recipe.need[r]; }
+        e.prodStock[recipe.out] = (e.prodStock[recipe.out]||0) + recipe.q;
+        prodQty += recipe.q;
+      }
+    }
+    if(recipe){
+      const n = e.prodStock[recipe.out]||0;
+      if(n>0){
+        const price = RAW[recipe.out]?RAW[recipe.out].m:ITEMS[0].m;
+        rev += n*price;
+        e.prodStock[recipe.out]=0;
+      }
+    }
+  }
+
+  const sal = e.workers*1800;
+  const rent = e.area*400;
+  const tax = rev*0.06;
+  const profit = rev - sal - rent - tax - e.hireAcc - e.expAcc;
+  e.money += profit;
+  e.history.push({d:S.day, rev, pur:e.purAcc, sal, rent, ads:0, tax, interest:0, hire:e.hireAcc, exp:e.expAcc, profit});
+  e.hireAcc=0; e.expAcc=0; e.revAcc=0; e.purAcc=0;
+  log('— '+dstr(S.day)+': '+e.title+' — произведено '+prodQty+' ед., выручка '+fmt(rev)+' ₽, прибыль '+(profit>=0?'+':'−')+fmt(Math.abs(profit))+' ₽');
 }
 
 function endDayShop(e){
