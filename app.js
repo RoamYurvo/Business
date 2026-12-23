@@ -796,16 +796,6 @@ function endDayFactory(e){
   log('— '+dstr(S.day)+': '+e.title+' — произведено '+prodQty+' ед., выручка '+fmt(rev)+' ₽, прибыль '+(profit>=0?'+':'−')+fmt(Math.abs(profit))+' ₽');
 }
 
-  const sal = e.workers*1800;
-  const rent = e.area*400;
-  const tax = rev*0.06;
-  const profit = rev - sal - rent - tax - e.hireAcc - e.expAcc;
-  e.money += profit;
-  e.history.push({d:S.day, rev, pur:e.purAcc, sal, rent, ads:0, tax, interest:0, hire:e.hireAcc, exp:e.expAcc, profit});
-  e.hireAcc=0; e.expAcc=0; e.revAcc=0; e.purAcc=0;
-  log('— '+dstr(S.day)+': '+e.title+' — произведено '+prodQty+' ед., выручка '+fmt(rev)+' ₽, прибыль '+(profit>=0?'+':'−')+fmt(Math.abs(profit))+' ₽');
-}
-
 function renderDev(){
   const e = S.enterprises[S.activeEnt];
   if(!e){ document.getElementById('devbox').innerHTML='<div class="small">Выберите предприятие во вкладке «Холдинг».</div>'; return; }
