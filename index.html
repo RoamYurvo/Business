@@ -476,15 +476,13 @@ function renderShop(e){
   e.cats.forEach((c,i)=>{
     const it=ITEMS[i];
     const buy = selSup.type==='ent'
-      ? Math.round(it.b * 0.9)   // внутри холдинга: −10% к базовой
+      ? Math.round(it.b * 0.9)
       : Math.round(it.b * selSup.k);
-        let have = '—';
-    if(selSup.type==='ent'){
+    let have = '—';
+    if(selSup.type==='ent' && selSup.ent){
       const src = selSup.ent;
-      // сопоставляем товар магазина с продукцией предприятия
-      if(src.type==='oilfilter' && i===0) have = src.prodStock['oilfilter'] || 0;
-      else if(src.type==='wholesale') have = src.prodStock[i] || 0;
-      else have = src.prodStock[i] || src.rawStock[i] || 0;
+      const key = (src.type==='oilfilter' && i===0) ? 'oilfilter' : i;
+      have = (src.prodStock && src.prodStock[key]) || 0;
     }
     const marg=Math.round((c.price/it.b-1)*100);
     const pn=c.pend.reduce((a,p)=>a+p.q,0);
@@ -538,9 +536,9 @@ function placeOrder(){
   if(selSup.type==='ext' && cost < selSup.min){ log('⚠️ Минимальный заказ у этого поставщика — '+fmt(selSup.min)+' ₽.'); save(); render(); return; }
   if(vol > capV(e)-usedV(e)){ log('⚠️ Не хватит места на складе.'); save(); render(); return; }
 
-  // если поставщик — предприятие холдинга, проверяем наличие и списываем у него
   if(selSup.type==='ent'){
     const src = selSup.ent;
+    if(!src){ log('⚠️ Поставщик не найден — выберите заново.'); save(); render(); return; }
     const keyFor = (k)=>{
       if(src.type==='oilfilter' && +k===0) return 'oilfilter';
       return k;
@@ -568,7 +566,6 @@ function placeOrder(){
     save(); render(); return;
   }
 
-  // внешний поставщик
   if(totalHoldingCash() < cost){ log('⚠️ Не хватает денег в холдинге.'); save(); render(); return; }
   payFromHolding(e, cost);
   e.purAcc += cost;
@@ -658,6 +655,52 @@ function wholesaleSell(){
   save(); render();
 }
 
+function unitCost(e){
+  let dailyOut = 0;
+  if(e.type==='sawmill'){
+    dailyOut = (e.workers||0) * 5;
+  } else {
+    const recipe = RECIPES[e.type];
+    if(recipe){
+      const batches = (e.equip.conveyor||0) * 2;
+      dailyOut = batches * recipe.q;
+    }
+  }
+  if(dailyOut <= 0) dailyOut = 1;
+
+  let rawCost = 0;
+  if(e.type!=='sawmill'){
+    const recipe = RECIPES[e.type];
+    if(recipe){
+      for(const r in recipe.need){
+        const price = RAW[r] ? RAW[r].b : 1000;
+        rawCost += recipe.need[r] * price;
+      }
+    }
+  }
+
+  const dailySal = (e.workers||0) * 1800;
+  const laborCost = dailySal / dailyOut;
+
+  let dailyEnergy = 0;
+  if(e.type==='sawmill') dailyEnergy = (e.equip.tech||0) * 300;
+  else dailyEnergy = (e.equip.conveyor||0) * 500;
+  const energyCost = dailyEnergy / dailyOut;
+
+  let dailyAmort = 0;
+  if(e.type==='sawmill') dailyAmort = (e.equip.tech||0) * 120;
+  else dailyAmort = (e.equip.conveyor||0) * 150;
+  const amortCost = dailyAmort / dailyOut;
+
+  return {
+    raw: Math.round(rawCost),
+    labor: Math.round(laborCost),
+    energy: Math.round(energyCost),
+    amort: Math.round(amortCost),
+    total: Math.round(rawCost + laborCost + energyCost + amortCost)
+  };
+}
+
 function renderFactory(e){
   const isSaw = e.type==='sawmill';
   const recipe = RECIPES[e.type];
@@ -704,7 +747,7 @@ function renderFactory(e){
     h += '<div class="small">Производство идёт автоматически в конце дня: '+(e.workers*5)+' м³/день.</div>';
   } else {
     const eq = e.equip.conveyor||0;
-    h += '<div class="small">Конвейер: '+eq+' ед. Производство идёт автоматически в конце дня: до '+eq+' партий/день.</div>';
+    h += '<div class="small">Конвейер: '+eq+' ед. Производство идёт автоматически в конце дня: до '+(eq*2)+' партий/день.</div>';
     if(recipe){
       let needTxt = '';
       for(const r in recipe.need) needTxt += (RAW[r]?RAW[r].n:r)+': '+(e.rawStock[r]||0)+' / '+recipe.need[r]+' на 1 ед. · ';
@@ -712,10 +755,19 @@ function renderFactory(e){
     }
   }
 
-  h += '<hr class="sep"><b>Готовая продукция</b><div style="overflow-x:auto;"><table><tr><th>Продукт</th><th>Остаток</th><th>Цена</th></tr>';
-  if(isSaw) h += '<tr><td style="text-align:left">Древесина</td><td>'+(e.prodStock['wood']||0)+'</td><td>'+fmt(RAW.wood.m)+' ₽</td></tr>';
-  else if(recipe) h += '<tr><td style="text-align:left">'+(RAW[recipe.out]?RAW[recipe.out].n:recipe.out)+'</td><td>'+(e.prodStock[recipe.out]||0)+'</td><td>'+fmt(RAW[recipe.out]?RAW[recipe.out].m:0)+' ₽</td></tr>';
-  else if(e.type==='oilfilter') h += '<tr><td style="text-align:left">Масляный фильтр</td><td>'+(e.prodStock[0]||0)+'</td><td>'+fmt(ITEMS[0].m)+' ₽</td></tr>';
+  const uc = unitCost(e);
+  h += '<hr class="sep"><b>Готовая продукция</b>'+
+    '<div class="small">Себестоимость 1 ед.: сырьё '+fmt(uc.raw)+' ₽ + труд '+fmt(uc.labor)+' ₽ + энергия '+fmt(uc.energy)+' ₽ + амортизация '+fmt(uc.amort)+' ₽ = <b>'+fmt(uc.total)+' ₽</b></div>'+
+    '<div style="overflow-x:auto;"><table><tr><th>Продукт</th><th>Остаток</th><th>Себестоимость</th><th>Цена</th><th>Маржа</th></tr>';
+  const price = isSaw ? RAW.wood.m : (recipe ? (RAW[recipe.out]?RAW[recipe.out].m:ITEMS[0].m) : ITEMS[0].m);
+  const marg = Math.round((price/uc.total - 1)*100);
+  if(isSaw){
+    h += '<tr><td style="text-align:left">Древесина</td><td>'+(e.prodStock['wood']||0)+'</td><td>'+fmt(uc.total)+' ₽</td><td>'+fmt(price)+' ₽</td><td class="'+(marg>=30?'plus':marg<0?'minus':'')+'">'+marg+'%</td></tr>';
+  } else if(recipe){
+    h += '<tr><td style="text-align:left">'+(RAW[recipe.out]?RAW[recipe.out].n:recipe.out)+'</td><td>'+(e.prodStock[recipe.out]||0)+'</td><td>'+fmt(uc.total)+' ₽</td><td>'+fmt(price)+' ₽</td><td class="'+(marg>=30?'plus':marg<0?'minus':'')+'">'+marg+'%</td></tr>';
+  } else if(e.type==='oilfilter'){
+    h += '<tr><td style="text-align:left">Масляный фильтр</td><td>'+(e.prodStock[0]||0)+'</td><td>'+fmt(uc.total)+' ₽</td><td>'+fmt(price)+' ₽</td><td class="'+(marg>=30?'plus':marg<0?'minus':'')+'">'+marg+'%</td></tr>';
+  }
   h += '</table></div></div>';
 
   h += '<h3>Журнал</h3><div id="log"></div>';
@@ -771,13 +823,6 @@ function factoryBuyRaw(){
   }
 
   if(totalQty<=0){ log('⚠️ Не указано количество сырья.'); save(); render(); return; }
-
-  // Для внутренних поставок (своё предприятие холдинга) порог 5 млн не применяется.
-  // Для внешнего производителя (если появится) — проверка ниже.
-  if(prodEnt && needFromSupplier>0 && false && costFromSupplier<5000000){
-    log('⚠️ Минимальная партия у производителя — 5 000 000 ₽. Сейчас на '+fmt(costFromSupplier)+' ₽.');
-    save(); render(); return;
-  }
 
   if(prodEnt && needFromSupplier>0){
     const have = prodEnt.prodStock[prodKey]||0;
@@ -864,7 +909,6 @@ function endDayFactory(e){
       e.prodStock['wood'] = (e.prodStock['wood']||0) + qty;
       prodQty = qty;
     }
-    // лесопилка не продаёт древесину автоматически — её закупают заводы
   } else {
     const recipe = RECIPES[e.type];
     if(recipe && (e.equip.conveyor||0)>0){
@@ -929,7 +973,7 @@ function renderDev(){
   } else {
     h += '<b>Автопродажа готовой продукции</b><br><span class="small">Если включено — вся произведённая продукция продаётся в конце дня по рыночной цене. Если выключено — копится на складе.</span><br>'+
       '<button onclick="toggleAutoSell()">'+(e.autoSell?'Выключить':'Включить')+'</button><hr class="sep">';
-    h += '<b>Конвейер — 150 000 ₽</b><br><span class="small">1 конвейер = 1 партия продукции за цикл. Куплено: '+e.equip.conveyor+'</span><br>'+
+    h += '<b>Конвейер — 150 000 ₽</b><br><span class="small">1 конвейер = 2 партии продукции в день. Куплено: '+e.equip.conveyor+'</span><br>'+
       '<button onclick="buyConveyor()" '+(cash<150000?'disabled':'')+'>Купить конвейер</button><hr class="sep">'+
       '<b>Рабочий — 20 000 ₽</b><br><span class="small">Обслуживает оборудование. Нанято: '+e.workers+'</span><br>'+
       '<button onclick="hireWorker()" '+(cash<20000?'disabled':'')+'>Нанять рабочего</button>';
@@ -1034,7 +1078,6 @@ function renderRep(){
 
   document.getElementById('reptab').innerHTML = h;
 
-  // сводка по этому предприятию
   const last7 = H.slice(-7);
   if(last7.length){
     const t = k => last7.reduce((s,r)=>s+(r[k]||0),0);
@@ -1047,7 +1090,7 @@ function renderRep(){
       'Чистая прибыль: <b class="'+(t('profit')>=0?'plus':'minus')+'">'+(t('profit')>=0?'+':'−')+fmt(Math.abs(t('profit')))+' ₽</b>';
   } else {
     document.getElementById('repsum').innerHTML='';
-    }
+  }
 }
 
 load(); render();
