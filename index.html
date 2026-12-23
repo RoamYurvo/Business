@@ -236,7 +236,28 @@ const capS = e => 10 + e.sellers*40;
 function totalHoldingCash(){
   return S.enterprises.reduce((a,e)=>a+e.money,0);
 }
+function getSupplierList(){
+  const list = SUP.map((s,i)=>({ value:i, label:s.n, type:'ext', ext:s }));
+  S.enterprises.forEach(en=>{
+    if(en.type==='shop') return;
+    if(en.type==='wholesale' || ['oilfilter','paper','steel','rubber','sawmill'].includes(en.type)){
+      list.push({ value:'ent_'+en.id, label:en.title+' (холдинг)', type:'ent', ent:en });
+    }
+  });
+  return list;
+}
 
+function getSelectedSupplier(e){
+  const v = e.sup;
+  if(typeof v === 'string' && v.indexOf('ent_')===0){
+    const id = +v.slice(4);
+    const en = S.enterprises.find(x=>x.id===id);
+    if(en) return { type:'ent', ent:en, name:en.title, k:1, d:1, min:0 };
+  }
+  const idx = Math.max(0, Math.min(SUP.length-1, Number(v)||0));
+  const s = SUP[idx];
+  return { type:'ext', ext:s, name:s.n, k:s.k, d:s.d, min:s.min };
+}
 function payFromHolding(e, cost){
   if(cost<=0) return true;
   let need = cost;
@@ -424,33 +445,48 @@ function toggleAutoSell(){
   log('🔁 Автопродажа для «'+e.title+'»: '+(e.autoSell?'включена':'выключена')+'.');
   save(); render();
 }
+function setShopSup(v){
+  const e = S.enterprises[S.activeEnt];
+  if(!e) return;
+  e.sup = (typeof v==='string' && v.indexOf('ent_')===0) ? v : +v;
+  save(); render();
+}
 function renderShop(e){
   document.getElementById('entBody').innerHTML =
     '<div class="panel"><b>Каталог и закупки</b>' +
     '<div id="pricebar" style="margin:8px 0;"></div>' +
     '<div style="overflow-x:auto;"><table id="cat"></table></div>' +
     '<div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap;">' +
-    'Поставщик: <select id="sup" onchange="S.enterprises['+S.activeEnt+'].sup=+this.value;save();render()"></select>' +
+    'Поставщик: <select id="sup" onchange="setShopSup(this.value)"></select>' +
     '<span id="cartinfo" class="gold"></span>' +
     '<button class="buy" onclick="placeOrder()">🛒 Оформить заказ</button>' +
     '<button onclick="fillCart()">📋 Наполнить по вчерашним продажам</button></div></div>' +
     '<div id="events"></div>' +
     '<h3>Журнал</h3><div id="log"></div>';
 
-  document.getElementById('sup').innerHTML = SUP.map((s,i)=>'<option value="'+i+'"'+(i===e.sup?' selected':'')+'>'+s.n+'</option>').join('');
+  const supList = getSupplierList();
+  const curVal = String(e.sup);
+  document.getElementById('sup').innerHTML = supList.map(s=>'<option value="'+s.value+'"'+(String(s.value)===curVal?' selected':'')+'>'+s.label+'</option>').join('');
   document.getElementById('pricebar').innerHTML =
     'Установить цены: <input type="number" id="pricePct" step="5" value="'+(S.pricePct||0)+'"> % от рынка ' +
     '<button class="buy" onclick="applyPricePct()">🏷 Применить ко всем</button>';
 
-  let h='<tr><th>Товар</th><th>Объём/шт</th><th>Продано вчера</th><th>Склад</th><th>В пути</th><th>Закупка</th><th>Рынок</th><th>Моя цена</th><th>Маржа</th><th>В корзину</th></tr>';
+  const selSup = getSelectedSupplier(e);
+  let h='<tr><th>Товар</th><th>Объём/шт</th><th>Продано вчера</th><th>Склад</th><th>В пути</th><th>Закупка</th><th>У поставщика</th><th>Рынок</th><th>Моя цена</th><th>Маржа</th><th>В корзину</th></tr>';
   e.cats.forEach((c,i)=>{
-    const it=ITEMS[i], buy=Math.round(it.b*SUP[e.sup].k);
+    const it=ITEMS[i];
+    const buy = selSup.type==='ent'
+      ? Math.round(it.b * 0.9)   // внутри холдинга: −10% к базовой
+      : Math.round(it.b * selSup.k);
+    const have = selSup.type==='ent'
+      ? (selSup.ent.prodStock[i] || selSup.ent.rawStock[i] || 0)
+      : '—';
     const marg=Math.round((c.price/it.b-1)*100);
     const pn=c.pend.reduce((a,p)=>a+p.q,0);
     h+='<tr><td style="text-align:left">'+it.n+'</td><td>'+it.v+'</td>'+
       '<td class="'+(c.soldYesterday>0?'gold':'')+'">'+(c.soldYesterday||0)+'</td>'+
       '<td>'+c.stock+'</td><td>'+pn+'</td>'+
-      '<td>'+fmt(buy)+' ₽</td><td>'+fmt(c.m)+' ₽</td>'+
+      '<td>'+fmt(buy)+' ₽</td><td>'+(have==='—'?'—':have)+'</td><td>'+fmt(c.m)+' ₽</td>'+
       '<td><input type="number" value="'+c.price+'" onchange="S.enterprises['+S.activeEnt+'].cats['+i+'].price=Math.max(1,this.valueAsNumber||1);save();render()"></td>'+
       '<td class="'+(marg>=40?'plus':marg<10?'minus':'')+'">'+marg+'%</td>'+
       '<td><input type="number" min="0" value="'+(e.cart[i]||0)+'" onchange="S.enterprises['+S.activeEnt+'].cart['+i+']=Math.max(0,this.valueAsNumber);render()"></td></tr>';
@@ -473,7 +509,8 @@ function renderShop(e){
 }
 function placeOrder(){
   const e = S.enterprises[S.activeEnt];
-  const sup = SUP[e.sup];
+  const selSup = getSelectedSupplier(e);
+
   let cost = 0, vol = 0, any = false;
   const tmp = {};
   for(const k in e.cart){
@@ -481,25 +518,52 @@ function placeOrder(){
     if(n>0){
       if(n>maxO(e)) n = maxO(e);
       tmp[k]=n; any=true;
-      cost += n*ITEMS[k].b*sup.k;
+      const price = selSup.type==='ent' ? ITEMS[k].b*0.9 : ITEMS[k].b*selSup.k;
+      cost += n*price;
       vol += n*ITEMS[k].v;
     }
   }
   if(!any){ log('⚠️ Корзина пуста.'); save(); render(); return; }
-  if(cost < sup.min){ log('⚠️ Минимальный заказ у этого поставщика — '+fmt(sup.min)+' ₽.'); save(); render(); return; }
+  if(selSup.type==='ext' && cost < selSup.min){ log('⚠️ Минимальный заказ у этого поставщика — '+fmt(selSup.min)+' ₽.'); save(); render(); return; }
   if(vol > capV(e)-usedV(e)){ log('⚠️ Не хватит места на складе.'); save(); render(); return; }
+
+  // если поставщик — предприятие холдинга, проверяем наличие и списываем у него
+  if(selSup.type==='ent'){
+    const src = selSup.ent;
+    for(const k in tmp){
+      const have = src.prodStock[k] || 0;
+      if(have < tmp[k]){
+        log('⚠️ У «'+src.title+'» недостаточно товара «'+ITEMS[k].n+'»: есть '+have+', нужно '+tmp[k]+'.');
+        save(); render(); return;
+      }
+    }
+    if(totalHoldingCash() < cost){ log('⚠️ Не хватает денег в холдинге.'); save(); render(); return; }
+    payFromHolding(e, cost);
+    e.purAcc += cost;
+    for(const k in tmp){
+      src.prodStock[k] -= tmp[k];
+      src.money += Math.round(tmp[k] * ITEMS[k].b * 0.9);
+      src.revAcc += Math.round(tmp[k] * ITEMS[k].b * 0.9);
+      e.cats[k].pend.push({q:tmp[k], d:1});
+    }
+    e.cart = {};
+    log('📦 Заказ у «'+src.title+'» на '+fmt(cost)+' ₽ — придёт завтра.');
+    save(); render(); return;
+  }
+
+  // внешний поставщик
   if(totalHoldingCash() < cost){ log('⚠️ Не хватает денег в холдинге.'); save(); render(); return; }
   payFromHolding(e, cost);
   e.purAcc += cost;
-  for(const k in tmp) e.cats[k].pend.push({q:tmp[k], d:sup.d});
+  for(const k in tmp) e.cats[k].pend.push({q:tmp[k], d:selSup.d});
   e.cart = {};
-  log('📦 Заказ у «'+sup.n+'» на '+fmt(cost)+' ₽ — придёт через '+sup.d+' дн.');
+  log('📦 Заказ у «'+selSup.name+'» на '+fmt(cost)+' ₽ — придёт через '+selSup.d+' дн.');
   save(); render();
 }
-
 function fillCart(){
   const e = S.enterprises[S.activeEnt];
-  const sup = SUP[e.sup];
+  const selSup = getSelectedSupplier(e);
+  const d = selSup.type==='ent' ? 1 : selSup.d;
   let n = 0;
   e.cats.forEach((c,i)=>{
     const sl = (c.salesLog||[]).slice(-7);
@@ -511,7 +575,7 @@ function fillCart(){
       avg = sum/sl.length;
     }
     const pend = (c.pend||[]).reduce((a,p)=>a+(Number(p.q)||0),0);
-    const q = Math.max(0, Math.ceil(avg*(sup.d+2)) - c.stock - pend);
+    const q = Math.max(0, Math.ceil(avg*(d+2)) - c.stock - pend);
     if(q>0){ e.cart[i] = Math.min(q, maxO(e)); n += q; }
   });
   if(n>0) log('📋 Корзина наполнена: '+n+' шт.');
