@@ -193,6 +193,7 @@ function newEnt(type){
     rawStock:{}, prodStock:{},
     equip:{ conveyor:0, tech:0 },
     supplierChoice:'raw',
+    autoSell:true,
     cart:{}, draft:{}, rec:{}, draftSup:1,
     co:[], ws:null,
     revAcc:0, purAcc:0, hireAcc:0, expAcc:0,
@@ -275,6 +276,7 @@ function sanitize(){
     e.rec = e.rec||{};
     e.co = Array.isArray(e.co)?e.co:[];
     e.history = Array.isArray(e.history)?e.history:[];
+    if(e.autoSell === undefined) e.autoSell = true;
   });
   S.history = Array.isArray(S.history)?S.history:[];
   S.pricePct = Math.max(-50,Math.min(200,Number(S.pricePct)||0));
@@ -408,13 +410,20 @@ function renderEnterprise(){
     '<div>💰 <b>'+fmt(e.money)+' ₽</b></div>' +
     (e.type==='shop'?'<div>🏬 <b>'+e.area+' м²</b>, склад: <b>'+Math.round(usedV(e))+' / '+capV(e)+'</b></div>':'') +
     '<div>⭐ Репутация: <b>'+Math.round(e.rep||0)+'</b></div>' +
+    (e.type==='shop'?'':'<div>Автопродажа: <b>'+(e.autoSell?'вкл':'выкл')+'</b> <button onclick="toggleAutoSell()">'+(e.autoSell?'Выключить':'Включить')+'</button></div>') +
     '<button onclick="S.tab=\'holding\';render()">← Назад</button>';
 
   if(e.type==='shop') renderShop(e);
   else if(e.type==='wholesale') renderWholesale(e);
   else renderFactory(e);
 }
-
+function toggleAutoSell(){
+  const e = S.enterprises[S.activeEnt];
+  if(!e) return;
+  e.autoSell = !e.autoSell;
+  log('🔁 Автопродажа для «'+e.title+'»: '+(e.autoSell?'включена':'выключена')+'.');
+  save(); render();
+}
 function renderShop(e){
   document.getElementById('entBody').innerHTML =
     '<div class="panel"><b>Каталог и закупки</b>' +
@@ -790,7 +799,7 @@ function endDayFactory(e){
         prodQty += recipe.q;
       }
     }
-    if(recipe){
+    if(recipe && e.autoSell){
       const n = e.prodStock[recipe.out]||0;
       if(n>0){
         const price = RAW[recipe.out]?RAW[recipe.out].m:ITEMS[0].m;
@@ -837,6 +846,8 @@ function renderDev(){
       '<b>Погрузчик — 120 000 ₽</b><br><span class="small">Ускоряет отгрузки. Куплено: '+e.equip.tech+'</span><br>'+
       '<button onclick="buyTech()" '+(cash<120000?'disabled':'')+'>Купить погрузчик</button>';
   } else {
+    h += '<b>Автопродажа готовой продукции</b><br><span class="small">Если включено — вся произведённая продукция продаётся в конце дня по рыночной цене. Если выключено — копится на складе.</span><br>'+
+      '<button onclick="toggleAutoSell()">'+(e.autoSell?'Выключить':'Включить')+'</button><hr class="sep">';
     h += '<b>Конвейер — 150 000 ₽</b><br><span class="small">1 конвейер = 1 партия продукции за цикл. Куплено: '+e.equip.conveyor+'</span><br>'+
       '<button onclick="buyConveyor()" '+(cash<150000?'disabled':'')+'>Купить конвейер</button><hr class="sep">'+
       '<b>Рабочий — 20 000 ₽</b><br><span class="small">Обслуживает оборудование. Нанято: '+e.workers+'</span><br>'+
