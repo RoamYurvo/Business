@@ -523,7 +523,7 @@ function unitCost(e){
   } else {
     const recipe = RECIPES[e.type];
     if(recipe){
-      const batches = (e.equip.conveyor||0) * 2;
+      const batches = (e.equip.conveyor||0) * 200;
       dailyOut = batches * recipe.q;
     }
   }
@@ -608,7 +608,7 @@ function renderFactory(e){
     h += '<div class="small">Производство идёт автоматически в конце дня: '+(e.workers*5)+' м³/день.</div>';
   } else {
     const eq = e.equip.conveyor||0;
-    h += '<div class="small">Конвейер: '+eq+' ед. Производство идёт автоматически в конце дня: до '+(eq*2)+' партий/день.</div>';
+    h += '<div class="small">Конвейер: '+eq+' ед. Производство идёт автоматически в конце дня: до '+(eq*200)+' партий/день.</div>';
     if(recipe){
       let needTxt = '';
       for(const r in recipe.need) needTxt += (RAW[r]?RAW[r].n:r)+': '+(e.rawStock[r]||0)+' / '+recipe.need[r]+' на 1 ед. · ';
@@ -797,7 +797,7 @@ function endDayFactory(e){
   } else {
     const recipe = RECIPES[e.type];
     if(recipe && (e.equip.conveyor||0)>0){
-      const batches = e.equip.conveyor * 2;
+      const batches = e.equip.conveyor * 200;
       for(let b=0;b<batches;b++){
         let can = true;
         for(const r in recipe.need){
@@ -859,7 +859,7 @@ function renderDev(){
   } else {
     h += '<b>Автопродажа готовой продукции</b><br><span class="small">Если включено — вся произведённая продукция продаётся в конце дня по рыночной цене. Если выключено — копится на складе.</span><br>'+
       '<button onclick="toggleAutoSell()">'+(e.autoSell?'Выключить':'Включить')+'</button><hr class="sep">';
-    h += '<b>Конвейер — 150 000 ₽</b><br><span class="small">1 конвейер = 2 партии продукции в день. Куплено: '+e.equip.conveyor+'</span><br>'+
+    h += '<b>Конвейер — 150 000 ₽</b><br><span class="small">1 конвейер = 200 партий продукции в день. Куплено: '+e.equip.conveyor+'</span><br>'+
       '<button onclick="buyConveyor()" '+(cash<150000?'disabled':'')+'>Купить конвейер</button><hr class="sep">'+
       '<b>Рабочий — 20 000 ₽</b><br><span class="small">Обслуживает оборудование. Нанято: '+e.workers+'</span><br>'+
       '<button onclick="hireWorker()" '+(cash<20000?'disabled':'')+'>Нанять рабочего</button>';
