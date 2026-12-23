@@ -751,6 +751,7 @@ function endDayFactory(e){
       e.prodStock['wood'] = (e.prodStock['wood']||0) + qty;
       prodQty = qty;
     }
+  }
     if(e.autoSell){
       const n = e.prodStock['wood']||0;
       if(n>0){
