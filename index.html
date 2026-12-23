@@ -499,7 +499,13 @@ function renderShop(e){
   document.getElementById('cat').innerHTML = h;
 
   let cost=0,vol=0,q=0;
-  for(const k in e.cart){ const n=e.cart[k]; if(n>0){ cost+=n*ITEMS[k].b*SUP[e.sup].k; vol+=n*ITEMS[k].v; q+=n; } }
+  for(const k in e.cart){
+    const n=e.cart[k];
+    if(n>0){
+      const price = (selSup.type==='ent') ? ITEMS[k].b*0.9 : ITEMS[k].b*selSup.k;
+      cost+=n*price; vol+=n*ITEMS[k].v; q+=n;
+    }
+  }
   document.getElementById('cartinfo').textContent = q?('Корзина: '+q+' шт, '+fmt(cost)+' ₽, объём '+Math.round(vol)+' ед.'):'';
 
   let eh='<h3>События</h3>';
@@ -995,7 +1001,7 @@ function applyPricePct(){
 function renderRep(){
   const e = S.enterprises[S.activeEnt];
   if(!e){ document.getElementById('reptab').innerHTML='<tr><td>Выберите предприятие во вкладке «Холдинг».</td></tr>'; document.getElementById('repsum').innerHTML=''; return; }
-
+  document.getElementById('repTitle').textContent = 'Отчёт: '+e.title+' — статьи × даты';
   const H = e.history||[];
   const days = H.slice(-7).reverse();
 
@@ -1041,8 +1047,7 @@ function renderRep(){
       'Чистая прибыль: <b class="'+(t('profit')>=0?'plus':'minus')+'">'+(t('profit')>=0?'+':'−')+fmt(Math.abs(t('profit')))+' ₽</b>';
   } else {
     document.getElementById('repsum').innerHTML='';
-    document.getElementById('repTitle').textContent = 'Отчёт: '+e.title+' — статьи × даты';
-  }
+    }
 }
 
 load(); render();
