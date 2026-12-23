@@ -131,33 +131,39 @@ const SUP = [
 // =========================================================
 const ENT_TYPES = {
   shop: {
-    title:'Магазин автозапчастей', icon:'🏪',
-    baseCost:0,
+    title:'Магазин автозапчастей', icon:'🏪', baseCost:0,
+    land:0, building:0, permits:0, area:6,
     desc:'Розничная продажа запчастей. Доход от потока покупателей, наценка и репутация.'
   },
   wholesale: {
-    title:'Оптовый склад', icon:'📦', baseCost:120000,
-    desc:'Продаёт весь ассортимент магазина оптом: −20% за заказ от 500 000 ₽. Поставщика можно выбрать из заводов холдинга.'
+    title:'Оптовый склад', icon:'📦', baseCost:9600000,
+    land:1800000, building:7200000, permits:600000, area:1200,
+    desc:'Земля 6 соток + здание 1 200 м² + подключение и пожарные согласования. Оборудование и стеллажи — уже внутри.'
   },
   oilfilter: {
-    title:'Завод масляных фильтров', icon:'🏭', baseCost:250000,
-    desc:'Производит масляные фильтры. Нужны конвейер, фильтровальная бумага, сталь, резина.'
+    title:'Завод масляных фильтров', icon:'🏭', baseCost:17500000,
+    land:2500000, building:13500000, permits:1500000, area:1500,
+    desc:'Земля 10 соток + цех 1 500 м² + СЗЗ, вентиляция, электрические мощности.'
   },
   paper: {
-    title:'Завод фильтровальной бумаги', icon:'📄', baseCost:200000,
-    desc:'Производит фильтровальную бумагу. Нужны древесина и конвейер.'
+    title:'Завод фильтровальной бумаги', icon:'📄', baseCost:21000000,
+    land:3000000, building:16000000, permits:2000000, area:2000,
+    desc:'Земля 12 соток + цех 2 000 м² + водоотведение и экологические согласования.'
   },
   steel: {
-    title:'Завод стали', icon:'⚙️', baseCost:220000,
-    desc:'Производит сталь. Нужна железная руда и конвейер.'
+    title:'Завод стали', icon:'⚙️', baseCost:30000000,
+    land:4000000, building:22500000, permits:3500000, area:2500,
+    desc:'Земля 15 соток + цех 2 500 м² + промышленные мощности и экология.'
   },
   rubber: {
-    title:'Завод резины', icon:'🧪', baseCost:180000,
-    desc:'Производит резину. Нужен каучук и конвейер.'
+    title:'Завод резины', icon:'🧪', baseCost:19400000,
+    land:2800000, building:14400000, permits:2200000, area:1800,
+    desc:'Земля 10 соток + цех 1 800 м² + химбезопасность и вентиляция.'
   },
   sawmill: {
-    title:'Лесопилка', icon:'🌲', baseCost:150000,
-    desc:'Производит древесину. Нужны лесорубы и спецтехника.'
+    title:'Лесопилка', icon:'🌲', baseCost:7000000,
+    land:1200000, building:3200000, permits:2600000, area:800,
+    desc:'Участок с делянкой + цех 800 м² + разрешительная документация, лесфонд, пожарные требования.'
   }
 };
 
@@ -377,18 +383,30 @@ function renderHolding(){
       '<button onclick="createEnt(\''+k+'\')" '+(can?'':'disabled')+'>Создать</button></div>';
   });
   document.getElementById('createBox').innerHTML = c;
+}
 
 function createEnt(type){
-  const cost = ENT_TYPES[type].baseCost;
+  const t = ENT_TYPES[type];
+  const totalCash = S.enterprises.reduce((a,e)=>a+e.money,0);
+  if(totalCash < t.baseCost){
+    log('⚠️ Не хватает денег в холдинге: нужно '+fmt(t.baseCost)+' ₽, есть '+fmt(totalCash)+' ₽.');
+    save(); render(); return;
+  }
+  let need = t.baseCost;
   const shop = shopEnt();
-  if(!shop || shop.money < cost){ log('⚠️ Не хватает денег в кассе магазина для создания предприятия.'); save(); render(); return; }
-  shop.money -= cost;
-  shop.expAcc += cost;
+  const order = [shop, ...S.enterprises.filter(e=>e!==shop)];
+  for(const e of order){
+    if(need<=0) break;
+    const take = Math.min(e.money, need);
+    e.money -= take;
+    need -= take;
+  }
   const e = newEnt(type);
   e.id = S.enterprises.length;
-  if(type!=='shop'){ e.money = 0; }
+  e.money = 0;
+  e.area = t.area || 0;
   S.enterprises.push(e);
-  log('🏢 Создано предприятие: '+ENT_TYPES[type].title+' за '+fmt(cost)+' ₽.');
+  log('🏢 Открыто предприятие: '+t.title+'. CAPEX '+fmt(t.baseCost)+' ₽ (земля '+fmt(t.land)+', здание '+fmt(t.building)+', разрешения '+fmt(t.permits)+').');
   save(); render();
 }
 
