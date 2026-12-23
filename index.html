@@ -707,10 +707,40 @@ function produce(){
 // ЗАВЕРШЕНИЕ ДНЯ (упрощённо для всех предприятий)
 // =========================================================
 function endDay(){
-  const shop = shopEnt();
-  if(shop) endDayShop(shop);
+  S.enterprises.forEach(e=>{
+    if(e.type==='shop') endDayShop(e);
+    else if(e.type==='wholesale') endDayWholesale(e);
+    else endDayFactory(e);
+  });
   S.day++;
   save(); render();
+}
+
+function endDayShop(e){
+  // приход товара
+  e.cats.forEach((c,ix)=>{
+    c.pend = c.pend.filter(p=>{ p.d--; if(p.d<=0){ c.stock+=p.q; return false; } return true; });
+  });
+
+  // продажи
+  let rev=0;
+  e.cats.forEach((c,i)=>{
+    const sold = Math.min(c.stock, Math.floor(ITEMS[i].d*(0.8+Math.random()*0.4)));
+    c.stock -= sold; c.soldYesterday=sold;
+    rev += sold*c.price;
+  });
+
+  const sal = e.sellers*1800 + e.keepers*1500 + e.suppliers*2000;
+  const rent = e.area*400;
+  const ads = e.ads;
+  const tax = rev*0.06;
+  const profit = rev - sal - rent - ads - tax - e.hireAcc - e.expAcc;
+
+  e.money += profit;
+  e.history.push({d:S.day, rev, pur:e.purAcc, sal, rent, ads, tax, interest:0, hire:e.hireAcc, exp:e.expAcc, profit});
+  e.hireAcc=0; e.expAcc=0; e.revAcc=0; e.purAcc=0;
+
+  log('— '+dstr(S.day)+': магазин — выручка '+fmt(rev)+' ₽, прибыль '+(profit>=0?'+':'−')+fmt(Math.abs(profit))+' ₽');
 }
 
 function endDayShop(e){
@@ -734,6 +764,81 @@ function endDayShop(e){
   e.hireAcc=0; e.expAcc=0; e.revAcc=0; e.purAcc=0;
   log('— '+dstr(S.day)+': выручка '+fmt(rev)+' ₽, прибыль '+(profit>=0?'+':'−')+fmt(Math.abs(profit))+' ₽');
 }
+function endDayWholesale(e){
+  // опт: продаём то, что есть, по оптовой цене (0.7 от рынка)
+  let rev=0;
+  for(const k in e.prodStock){
+    const n = e.prodStock[k]||0;
+    if(n>0){
+      const price = Math.round(ITEMS[k].m*0.7);
+      rev += n*price;
+      e.prodStock[k]=0;
+    }
+  }
+  const sal = e.workers*1500;
+  const rent = e.area*400;
+  const tax = rev*0.06;
+  const profit = rev - sal - rent - tax - e.hireAcc - e.expAcc;
+
+  e.money += profit;
+  e.history.push({d:S.day, rev, pur:e.purAcc, sal, rent, ads:0, tax, interest:0, hire:e.hireAcc, exp:e.expAcc, profit});
+  e.hireAcc=0; e.expAcc=0; e.revAcc=0; e.purAcc=0;
+
+  log('— '+dstr(S.day)+': опт — выручка '+fmt(rev)+' ₽, прибыль '+(profit>=0?'+':'−')+fmt(Math.abs(profit))+' ₽');
+}
+
+function endDayFactory(e){
+  const isSaw = e.type==='sawmill';
+  let rev=0, prodQty=0;
+
+  if(isSaw){
+    // лесопилка: производим древесину, если есть лесорубы и техника
+    if(e.workers>0 && (e.equip.tech||0)>0){
+      const qty = e.workers*5;
+      e.prodStock['wood'] = (e.prodStock['wood']||0) + qty;
+      prodQty = qty;
+    }
+    // продаём всю древесину по рыночной цене
+    const n = e.prodStock['wood']||0;
+    if(n>0){ rev += n*RAW.wood.m; e.prodStock['wood']=0; }
+  } else {
+    // завод: производим партии по числу конвейеров
+    const recipe = RECIPES[e.type];
+    if(recipe && (e.equip.conveyor||0)>0){
+      const batches = e.equip.conveyor;
+      for(let b=0;b<batches;b++){
+        let can = true;
+        for(const r in recipe.need){
+          if((e.rawStock[r]||0) < recipe.need[r]){ can=false; break; }
+        }
+        if(!can) break;
+        for(const r in recipe.need){ e.rawStock[r] -= recipe.need[r]; }
+        e.prodStock[recipe.out] = (e.prodStock[recipe.out]||0) + recipe.q;
+        prodQty += recipe.q;
+      }
+    }
+    // продаём всю готовую продукцию по рыночной цене
+    if(recipe){
+      const n = e.prodStock[recipe.out]||0;
+      if(n>0){
+        const price = RAW[recipe.out]?RAW[recipe.out].m:ITEMS[0].m;
+        rev += n*price;
+        e.prodStock[recipe.out]=0;
+      }
+    }
+  }
+
+  const sal = e.workers*1800;
+  const rent = e.area*400;
+  const tax = rev*0.06;
+  const profit = rev - sal - rent - tax - e.hireAcc - e.expAcc;
+
+  e.money += profit;
+  e.history.push({d:S.day, rev, pur:e.purAcc, sal, rent, ads:0, tax, interest:0, hire:e.hireAcc, exp:e.expAcc, profit});
+  e.hireAcc=0; e.expAcc=0; e.revAcc=0; e.purAcc=0;
+
+  log('— '+dstr(S.day)+': '+e.title+' — произведено '+prodQty+' ед., выручка '+fmt(rev)+' ₽, прибыль '+(profit>=0?'+':'−')+fmt(Math.abs(profit))+' ₽');
+}  
 
 // =========================================================
 // РАЗВИТИЕ
