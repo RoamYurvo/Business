@@ -359,20 +359,24 @@ function renderHolding(){
   });
   document.getElementById('entList').innerHTML = h || '<div class="small">Предприятий пока нет.</div>';
 
-  // создание
+  const totalCash = S.enterprises.reduce((a,e)=>a+e.money,0);
   let c='';
   Object.keys(ENT_TYPES).forEach(k=>{
     if(k==='shop' && entsOfType('shop').length) return;
     const t2 = ENT_TYPES[k];
-    const can = holdingTotals().money >= t2.baseCost;
+    const can = totalCash >= t2.baseCost;
     c += '<div class="card" style="display:inline-block;width:calc(33% - 10px);vertical-align:top;margin:5px;">' +
       '<h4>'+t2.icon+' '+t2.title+'</h4>' +
       '<div class="small">'+t2.desc+'</div>' +
-      '<div style="margin:6px 0;font-size:13px;">Стоимость: <b>'+fmt(t2.baseCost)+' ₽</b></div>' +
+      '<div style="margin:6px 0;font-size:12px;">' +
+        'Земля: '+fmt(t2.land)+' ₽<br>' +
+        'Здание: '+fmt(t2.building)+' ₽<br>' +
+        'Разрешения: '+fmt(t2.permits)+' ₽' +
+      '</div>' +
+      '<div style="margin:6px 0;font-size:13px;">Итого CAPEX: <b>'+fmt(t2.baseCost)+' ₽</b></div>' +
       '<button onclick="createEnt(\''+k+'\')" '+(can?'':'disabled')+'>Создать</button></div>';
   });
   document.getElementById('createBox').innerHTML = c;
-}
 
 function createEnt(type){
   const cost = ENT_TYPES[type].baseCost;
