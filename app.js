@@ -751,7 +751,6 @@ function endDayFactory(e){
       e.prodStock['wood'] = (e.prodStock['wood']||0) + qty;
       prodQty = qty;
     }
-  }
     if(e.autoSell){
       const n = e.prodStock['wood']||0;
       if(n>0){
@@ -760,6 +759,7 @@ function endDayFactory(e){
         rev += n*price;
         e.prodStock['wood']=0;
       }
+    }
   } else {
     const recipe = RECIPES[e.type];
     if(recipe && (e.equip.conveyor||0)>0){
@@ -775,8 +775,6 @@ function endDayFactory(e){
         prodQty += recipe.q;
       }
     }
-
-    }
     if(recipe && e.autoSell){
       const n = e.prodStock[recipe.out]||0;
       if(n>0){
@@ -787,6 +785,16 @@ function endDayFactory(e){
       }
     }
   }
+
+  const sal = e.workers*1800;
+  const rent = e.area*400;
+  const tax = rev*0.06;
+  const profit = rev - sal - rent - tax - e.hireAcc - e.expAcc;
+  e.money += profit;
+  e.history.push({d:S.day, rev, pur:e.purAcc, sal, rent, ads:0, tax, interest:0, hire:e.hireAcc, exp:e.expAcc, profit});
+  e.hireAcc=0; e.expAcc=0; e.revAcc=0; e.purAcc=0;
+  log('— '+dstr(S.day)+': '+e.title+' — произведено '+prodQty+' ед., выручка '+fmt(rev)+' ₽, прибыль '+(profit>=0?'+':'−')+fmt(Math.abs(profit))+' ₽');
+}
 
   const sal = e.workers*1800;
   const rent = e.area*400;
