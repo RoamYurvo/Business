@@ -648,7 +648,21 @@ function factoryBuyRaw(){
   }
 
   const totalCost = costFromSupplier + costFromRaw;
-  if(totalHoldingCash()<totalCost){ log('⚠️ Не хватает денег на сырьё.'); save(); render(); return; }
+  console.log('DEBUG factoryBuyRaw', {
+    ent: e.title,
+    supplier: e.supplierChoice,
+    prodEnt: prodEnt && prodEnt.title,
+    prodKey,
+    raws,
+    cart: e.cart,
+    totalQty,
+    costFromSupplier,
+    costFromRaw,
+    needFromSupplier,
+    have: (prodEnt && prodKey) ? (prodEnt.prodStock[prodKey]||0) : null,
+    totalCost,
+    holdingCash: totalHoldingCash()
+  });
 
   payFromHolding(e, totalCost);
   e.purAcc += totalCost;
