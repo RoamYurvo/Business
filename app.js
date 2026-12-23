@@ -585,25 +585,25 @@ function renderFactory(e){
   }
 
   const uc = unitCost(e);
-  const uc = unitCost(e);
   const marketPrice = isSaw ? RAW.wood.m : (recipe ? (RAW[recipe.out]?RAW[recipe.out].m:ITEMS[0].m) : ITEMS[0].m);
   const curPrice = (e.sellPrice && e.sellPrice>0) ? e.sellPrice : marketPrice;
   const belowCost = curPrice < uc.total;
+
   h += '<hr class="sep"><b>Готовая продукция</b>'+
     '<div class="small">Себестоимость 1 ед.: сырьё '+fmt(uc.raw)+' ₽ + труд '+fmt(uc.labor)+' ₽ + энергия '+fmt(uc.energy)+' ₽ + амортизация '+fmt(uc.amort)+' ₽ = <b>'+fmt(uc.total)+' ₽</b></div>'+
     '<div style="margin:8px 0;">Цена продажи: <input type="number" min="0" step="10" value="'+curPrice+'" onchange="setSellPrice(this.valueAsNumber||0)"> ₽ '+
       '<span class="small">(рынок: '+fmt(marketPrice)+' ₽, себестоимость: '+fmt(uc.total)+' ₽)</span>'+
       (belowCost?' <span class="minus">⚠️ ниже себестоимости</span>':' <span class="plus">✔ прибыльно</span>')+
     '</div>'+
-    '<div style="overflow-x:auto;"><table><tr><th>Продукт</th><th>Остаток</th><th>Себестоимость</th><th>Цена</th><th>Маржа</th></tr>';
-  const price = isSaw ? RAW.wood.m : (recipe ? (RAW[recipe.out]?RAW[recipe.out].m:ITEMS[0].m) : ITEMS[0].m);
-  const marg = Math.round((price/uc.total - 1)*100);
+    '<div style="overflow-x:auto;"><table><tr><th>Продукт</th><th>Остаток</th><th>Себестоимость</th><th>Цена продажи</th><th>Маржа</th></tr>';
+
+  const marg = Math.round((curPrice/uc.total - 1)*100);
   if(isSaw){
-    h += '<tr><td style="text-align:left">Древесина</td><td>'+(e.prodStock['wood']||0)+'</td><td>'+fmt(uc.total)+' ₽</td><td>'+fmt(price)+' ₽</td><td class="'+(marg>=30?'plus':marg<0?'minus':'')+'">'+marg+'%</td></tr>';
+    h += '<tr><td style="text-align:left">Древесина</td><td>'+(e.prodStock['wood']||0)+'</td><td>'+fmt(uc.total)+' ₽</td><td>'+fmt(curPrice)+' ₽</td><td class="'+(marg>=30?'plus':marg<0?'minus':'')+'">'+marg+'%</td></tr>';
   } else if(recipe){
-    h += '<tr><td style="text-align:left">'+(RAW[recipe.out]?RAW[recipe.out].n:recipe.out)+'</td><td>'+(e.prodStock[recipe.out]||0)+'</td><td>'+fmt(uc.total)+' ₽</td><td>'+fmt(price)+' ₽</td><td class="'+(marg>=30?'plus':marg<0?'minus':'')+'">'+marg+'%</td></tr>';
+    h += '<tr><td style="text-align:left">'+(RAW[recipe.out]?RAW[recipe.out].n:recipe.out)+'</td><td>'+(e.prodStock[recipe.out]||0)+'</td><td>'+fmt(uc.total)+' ₽</td><td>'+fmt(curPrice)+' ₽</td><td class="'+(marg>=30?'plus':marg<0?'minus':'')+'">'+marg+'%</td></tr>';
   } else if(e.type==='oilfilter'){
-    h += '<tr><td style="text-align:left">Масляный фильтр</td><td>'+(e.prodStock[0]||0)+'</td><td>'+fmt(uc.total)+' ₽</td><td>'+fmt(price)+' ₽</td><td class="'+(marg>=30?'plus':marg<0?'minus':'')+'">'+marg+'%</td></tr>';
+    h += '<tr><td style="text-align:left">Масляный фильтр</td><td>'+(e.prodStock[0]||0)+'</td><td>'+fmt(uc.total)+' ₽</td><td>'+fmt(curPrice)+' ₽</td><td class="'+(marg>=30?'plus':marg<0?'minus':'')+'">'+marg+'%</td></tr>';
   }
   h += '</table></div></div>';
 
@@ -614,7 +614,6 @@ function renderFactory(e){
     const lg = document.getElementById('log');
     if(lg){ const d=document.createElement('div'); d.innerHTML=dstr(S.day)+': '+S.lastMsg; lg.prepend(d); }
   }
-}
 function setSellPrice(v){
   const e = S.enterprises[S.activeEnt];
   if(!e) return;
@@ -751,6 +750,14 @@ function endDayFactory(e){
       e.prodStock['wood'] = (e.prodStock['wood']||0) + qty;
       prodQty = qty;
     }
+    if(e.autoSell){
+      const n = e.prodStock['wood']||0;
+      if(n>0){
+        const market = RAW.wood.m;
+        const price = (e.sellPrice && e.sellPrice>0) ? e.sellPrice : market;
+        rev += n*price;
+        e.prodStock['wood']=0;
+      }
   } else {
     const recipe = RECIPES[e.type];
     if(recipe && (e.equip.conveyor||0)>0){
@@ -766,14 +773,7 @@ function endDayFactory(e){
         prodQty += recipe.q;
       }
     }
-        if(e.autoSell){
-      const n = e.prodStock['wood']||0;
-      if(n>0){
-        const market = RAW.wood.m;
-        const price = (e.sellPrice && e.sellPrice>0) ? e.sellPrice : market;
-        rev += n*price;
-        e.prodStock['wood']=0;
-      }
+
     }
     if(recipe && e.autoSell){
       const n = e.prodStock[recipe.out]||0;
