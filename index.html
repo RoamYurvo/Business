@@ -478,9 +478,14 @@ function renderShop(e){
     const buy = selSup.type==='ent'
       ? Math.round(it.b * 0.9)   // внутри холдинга: −10% к базовой
       : Math.round(it.b * selSup.k);
-    const have = selSup.type==='ent'
-      ? (selSup.ent.prodStock[i] || selSup.ent.rawStock[i] || 0)
-      : '—';
+        let have = '—';
+    if(selSup.type==='ent'){
+      const src = selSup.ent;
+      // сопоставляем товар магазина с продукцией предприятия
+      if(src.type==='oilfilter' && i===0) have = src.prodStock['oilfilter'] || 0;
+      else if(src.type==='wholesale') have = src.prodStock[i] || 0;
+      else have = src.prodStock[i] || src.rawStock[i] || 0;
+    }
     const marg=Math.round((c.price/it.b-1)*100);
     const pn=c.pend.reduce((a,p)=>a+p.q,0);
     h+='<tr><td style="text-align:left">'+it.n+'</td><td>'+it.v+'</td>'+
@@ -530,8 +535,13 @@ function placeOrder(){
   // если поставщик — предприятие холдинга, проверяем наличие и списываем у него
   if(selSup.type==='ent'){
     const src = selSup.ent;
+    const keyFor = (k)=>{
+      if(src.type==='oilfilter' && +k===0) return 'oilfilter';
+      return k;
+    };
     for(const k in tmp){
-      const have = src.prodStock[k] || 0;
+      const key = keyFor(k);
+      const have = src.prodStock[key] || 0;
       if(have < tmp[k]){
         log('⚠️ У «'+src.title+'» недостаточно товара «'+ITEMS[k].n+'»: есть '+have+', нужно '+tmp[k]+'.');
         save(); render(); return;
@@ -541,7 +551,8 @@ function placeOrder(){
     payFromHolding(e, cost);
     e.purAcc += cost;
     for(const k in tmp){
-      src.prodStock[k] -= tmp[k];
+      const key = keyFor(k);
+      src.prodStock[key] -= tmp[k];
       src.money += Math.round(tmp[k] * ITEMS[k].b * 0.9);
       src.revAcc += Math.round(tmp[k] * ITEMS[k].b * 0.9);
       e.cats[k].pend.push({q:tmp[k], d:1});
