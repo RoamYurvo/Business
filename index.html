@@ -85,7 +85,7 @@
 
 <div id="page-rep" style="display:none;">
   <div class="panel">
-    <b>Отчёт по дням (статьи × даты)</b>
+    <b id="repTitle">Отчёт по дням (статьи × даты)</b>
     <div style="overflow-x:auto;"><table id="reptab"></table></div>
     <div id="repsum" style="margin-top:12px;font-size:13px;"></div>
     <div class="small" style="margin-top:8px;">Прибыль считается по начислению: выручка минус все расходы дня, включая оплату закупок и вложения в развитие.</div>
@@ -774,11 +774,11 @@ function endDayFactory(e){
       e.prodStock['wood'] = (e.prodStock['wood']||0) + qty;
       prodQty = qty;
     }
-    // древесина остаётся на складе лесопилки — её закупают заводы вручную
+    // лесопилка не продаёт древесину автоматически — её закупают заводы
   } else {
     const recipe = RECIPES[e.type];
     if(recipe && (e.equip.conveyor||0)>0){
-      const batches = e.equip.conveyor * 2;   // 1 конвейер = 2 партии в день
+      const batches = e.equip.conveyor * 2;
       for(let b=0;b<batches;b++){
         let can = true;
         for(const r in recipe.need){
@@ -907,20 +907,56 @@ function applyPricePct(){
 }
 
 function renderRep(){
-  const H = S.history||[];
+  const e = S.enterprises[S.activeEnt];
+  if(!e){ document.getElementById('reptab').innerHTML='<tr><td>Выберите предприятие во вкладке «Холдинг».</td></tr>'; document.getElementById('repsum').innerHTML=''; return; }
+
+  const H = e.history||[];
   const days = H.slice(-7).reverse();
+
   let h='<tr><th style="text-align:left;">Статья</th>';
   days.forEach(r=>h+='<th>'+dstr(r.d)+'</th>');
   h+='</tr>';
-  const rows=[['Выручка','rev','+','plus'],['Закупки','pur','−','minus'],['Зарплаты','sal','−','minus'],['Аренда','rent','−','minus'],['Реклама','ads','−','minus'],['Налог','tax','−','minus'],['Прибыль','profit','','']];
+
+  const rows=[
+    ['Выручка','rev','+','plus'],
+    ['Закупки','pur','−','minus'],
+    ['Зарплаты','sal','−','minus'],
+    ['Аренда','rent','−','minus'],
+    ['Реклама','ads','−','minus'],
+    ['Найм','hire','−','minus'],
+    ['Расширение','exp','−','minus'],
+    ['Налог','tax','−','minus'],
+    ['Проценты','interest','−','minus']
+  ];
   rows.forEach(([n,k,s,cls])=>{
     h+='<tr><td style="text-align:left;">'+n+'</td>';
-    days.forEach(r=>{ const v=r[k]||0; h+='<td class="'+(k==='profit'?(v>=0?'plus':'minus'):cls)+'">'+(v>0?s+fmt(v):'·')+'</td>'; });
+    days.forEach(r=>{ const v=r[k]||0; h+='<td class="'+cls+'">'+(v>0?s+fmt(v):'·')+'</td>'; });
     h+='</tr>';
   });
-  if(!H.length) h='<tr><td>Отчётных периодов пока нет.</td></tr>';
-  document.getElementById('reptab').innerHTML=h;
-  document.getElementById('repsum').innerHTML='';
+
+  h+='<tr><td style="text-align:left;"><b>Прибыль</b></td>';
+  days.forEach(r=>{ const v=r.profit||0; h+='<td class="'+(v>=0?'plus':'minus')+'"><b>'+(v>=0?'+':'−')+fmt(Math.abs(v))+'</b></td>'; });
+  h+='</tr>';
+
+  if(!H.length) h='<tr><td>Отчётных периодов пока нет — завершите первый день.</td></tr>';
+
+  document.getElementById('reptab').innerHTML = h;
+
+  // сводка по этому предприятию
+  const last7 = H.slice(-7);
+  if(last7.length){
+    const t = k => last7.reduce((s,r)=>s+(r[k]||0),0);
+    document.getElementById('repsum').innerHTML =
+      '<b>'+e.title+'</b> — сводка за последние '+last7.length+' дн.: '+
+      'выручка <span class="plus">'+fmt(t('rev'))+' ₽</span>, '+
+      'закупки <span class="minus">'+fmt(t('pur'))+' ₽</span>, '+
+      'зарплаты '+fmt(t('sal'))+' ₽, аренда '+fmt(t('rent'))+' ₽, реклама '+fmt(t('ads'))+' ₽, '+
+      'найм '+fmt(t('hire'))+' ₽, расширение '+fmt(t('exp'))+' ₽, налог '+fmt(t('tax'))+' ₽, проценты '+fmt(t('interest'))+' ₽. '+
+      'Чистая прибыль: <b class="'+(t('profit')>=0?'plus':'minus')+'">'+(t('profit')>=0?'+':'−')+fmt(Math.abs(t('profit')))+' ₽</b>';
+  } else {
+    document.getElementById('repsum').innerHTML='';
+    document.getElementById('repTitle').textContent = 'Отчёт: '+e.title+' — статьи × даты';
+  }
 }
 
 load(); render();
