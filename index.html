@@ -58,7 +58,6 @@
   <button id="tab-rep" onclick="showTab('reports')">Отчёты</button>
 </div>
 
-<!-- ХОЛДИНГ -->
 <div id="page-holding">
   <div class="top" id="holdingTop"></div>
   <div class="panel">
@@ -75,18 +74,15 @@
   </div>
 </div>
 
-<!-- ПРЕДПРИЯТИЕ -->
 <div id="page-enterprise" style="display:none;">
   <div class="top" id="entTop"></div>
   <div id="entBody"></div>
 </div>
 
-<!-- РАЗВИТИЕ -->
 <div id="page-dev" style="display:none;">
   <div class="panel" id="devbox"></div>
 </div>
 
-<!-- ОТЧЁТЫ -->
 <div id="page-rep" style="display:none;">
   <div class="panel">
     <b>Отчёт по дням (статьи × даты)</b>
@@ -97,9 +93,6 @@
 </div>
 
 <script>
-// =========================================================
-// КАТАЛОГ
-// =========================================================
 const ITEMS = [
   { n:'Масляный фильтр',            b:170,  m:400,  v:0.1,  d:9,   c:'care' },
   { n:'Воздушный фильтр',           b:220,  m:480,  v:0.3,  d:6,   c:'care' },
@@ -126,9 +119,6 @@ const SUP = [
   { n:'Экспресс (+18%, завтра)', k:1.18, d:1, min:0 }
 ];
 
-// =========================================================
-// ТИПЫ ПРЕДПРИЯТИЙ
-// =========================================================
 const ENT_TYPES = {
   shop: {
     title:'Магазин автозапчастей', icon:'🏪', baseCost:0,
@@ -167,7 +157,6 @@ const ENT_TYPES = {
   }
 };
 
-// Сырьё и продукция заводов
 const RAW = {
   paper:  { n:'Фильтровальная бумага', unit:'рулон',  b:1200, m:2200 },
   steel:  { n:'Сталь',                 unit:'т',     b:8000, m:14000 },
@@ -175,7 +164,6 @@ const RAW = {
   wood:   { n:'Древесина',             unit:'м³',    b:1500, m:2800 }
 };
 
-// Рецепты производства (на 1 ед. продукции)
 const RECIPES = {
   oilfilter: { out:'oilfilter', q:1, need:{ paper:0.2, steel:0.1, rubber:0.05 }, eq:'conveyor' },
   paper:     { out:'paper',     q:1, need:{ wood:0.4 },                         eq:'conveyor' },
@@ -183,9 +171,6 @@ const RECIPES = {
   rubber:    { out:'rubber',    q:1, need:{ latex:0.3 },                       eq:'conveyor' }
 };
 
-// =========================================================
-// СОСТОЯНИЕ
-// =========================================================
 let S = {
   day:0, tab:'holding', activeEnt:0,
   enterprises:[],
@@ -195,7 +180,7 @@ let S = {
 };
 
 function newEnt(type){
-  const e = {
+  return {
     id: S.enterprises.length,
     type,
     title: ENT_TYPES[type].title,
@@ -205,17 +190,14 @@ function newEnt(type){
     rep: type==='shop' ? 20 : 0,
     sup:1, ads:0, depth:7,
     cats: ITEMS.map(c=>({ stock:0, price:c.m, m:c.m, pend:[], soldYesterday:0, salesLog:[], starveLog:[] })),
-    // для заводов/складов
-    rawStock:{},           // склад сырья
-    prodStock:{},          // готовая продукция (по ключам ITEMS или RAW)
+    rawStock:{}, prodStock:{},
     equip:{ conveyor:0, tech:0 },
-    supplierChoice:'raw',  // 'raw' | id предприятия-производителя
+    supplierChoice:'raw',
     cart:{}, draft:{}, rec:{}, draftSup:1,
     co:[], ws:null,
     revAcc:0, purAcc:0, hireAcc:0, expAcc:0,
     history:[]
   };
-  return e;
 }
 
 const fmt = n => Math.round(n||0).toLocaleString('ru-RU');
@@ -250,9 +232,23 @@ const maxSellers = e => units(e)*3;
 const maxKeepers = e => units(e);
 const capS = e => 10 + e.sellers*40;
 
-// =========================================================
-// СОХРАНЕНИЕ / ЗАГРУЗКА
-// =========================================================
+function totalHoldingCash(){
+  return S.enterprises.reduce((a,e)=>a+e.money,0);
+}
+
+function payFromHolding(e, cost){
+  if(cost<=0) return true;
+  let need = cost;
+  const order = [e, ...S.enterprises.filter(x=>x!==e)];
+  for(const x of order){
+    if(need<=0) break;
+    const take = Math.min(x.money, need);
+    x.money -= take;
+    need -= take;
+  }
+  return need<=0;
+}
+
 function save(){ localStorage.setItem('larek3', JSON.stringify(S)); }
 
 function sanitize(){
@@ -290,18 +286,12 @@ function load(){
   else { S.enterprises.push(newEnt('shop')); }
 }
 
-// =========================================================
-// ЛОГ
-// =========================================================
 function log(t){
   S.lastMsg = t;
   const e = document.getElementById('log');
   if(e){ const d=document.createElement('div'); d.innerHTML=dstr(S.day)+': '+t; e.prepend(d); }
 }
 
-// =========================================================
-// ВКЛАДКИ
-// =========================================================
 function showTab(t){ S.tab=t; save(); render(); }
 
 function render(){
@@ -318,11 +308,8 @@ function render(){
   else renderRep();
 }
 
-// =========================================================
-// ХОЛДИНГ
-// =========================================================
 function holdingTotals(){
-  let money=0, debt=0, rev=0, pur=0, sal=0, rent=0, ads=0, tax=0, interest=0, hire=0, exp=0, profit=0;
+  let money=0, rev=0, pur=0, sal=0, rent=0, ads=0, tax=0, interest=0, hire=0, exp=0, profit=0;
   S.enterprises.forEach(e=>{
     money += e.money;
     e.history.slice(-7).forEach(r=>{
@@ -354,7 +341,6 @@ function renderHolding(){
     '<div>Проценты: <b class="minus">'+fmt(t.interest)+' ₽</b></div>' +
     '<div>Чистая прибыль: <b class="'+(t.profit>=0?'plus':'minus')+'">'+(t.profit>=0?'+':'−')+fmt(Math.abs(t.profit))+' ₽</b></div>';
 
-  // список предприятий
   let h='';
   S.enterprises.forEach((e,i)=>{
     h += '<div class="card"><h4>'+ENT_TYPES[e.type].icon+' '+e.title+' <span class="badge">#'+(i+1)+'</span></h4>' +
@@ -365,7 +351,7 @@ function renderHolding(){
   });
   document.getElementById('entList').innerHTML = h || '<div class="small">Предприятий пока нет.</div>';
 
-  const totalCash = S.enterprises.reduce((a,e)=>a+e.money,0);
+  const totalCash = totalHoldingCash();
   let c='';
   Object.keys(ENT_TYPES).forEach(k=>{
     if(k==='shop' && entsOfType('shop').length) return;
@@ -387,7 +373,7 @@ function renderHolding(){
 
 function createEnt(type){
   const t = ENT_TYPES[type];
-  const totalCash = S.enterprises.reduce((a,e)=>a+e.money,0);
+  const totalCash = totalHoldingCash();
   if(totalCash < t.baseCost){
     log('⚠️ Не хватает денег в холдинге: нужно '+fmt(t.baseCost)+' ₽, есть '+fmt(totalCash)+' ₽.');
     save(); render(); return;
@@ -412,9 +398,6 @@ function createEnt(type){
 
 function openEnt(i){ S.activeEnt=i; S.tab='enterprise'; save(); render(); }
 
-// =========================================================
-// ПРЕДПРИЯТИЕ
-// =========================================================
 function renderEnterprise(){
   const e = S.enterprises[S.activeEnt];
   if(!e){ S.tab='holding'; render(); return; }
@@ -431,7 +414,6 @@ function renderEnterprise(){
   else renderFactory(e);
 }
 
-// ---------- Магазин ----------
 function renderShop(e){
   document.getElementById('entBody').innerHTML =
     '<div class="panel"><b>Каталог и закупки</b>' +
@@ -470,7 +452,6 @@ function renderShop(e){
   for(const k in e.cart){ const n=e.cart[k]; if(n>0){ cost+=n*ITEMS[k].b*SUP[e.sup].k; vol+=n*ITEMS[k].v; q+=n; } }
   document.getElementById('cartinfo').textContent = q?('Корзина: '+q+' шт, '+fmt(cost)+' ₽, объём '+Math.round(vol)+' ед.'):'';
 
-  // события
   let eh='<h3>События</h3>';
   if(!e.co.length && !e.ws) eh+='<div class="ev">Сегодня клиентов с особыми запросами нет.</div>';
   e.co.forEach((o,ix)=>{
@@ -482,7 +463,6 @@ function renderShop(e){
   document.getElementById('events').innerHTML = eh;
 }
 
-// ---------- Оптовый склад ----------
 function renderWholesale(e){
   const factories = S.enterprises.filter(x=>['oilfilter','paper','steel','rubber','sawmill'].includes(x.type));
   let opt = '<option value="raw">Склад сырья (базовая цена)</option>';
@@ -506,11 +486,8 @@ function renderWholesale(e){
   h += '<div style="margin-top:10px;">Сумма: <b>'+fmt(cost)+' ₽</b>'+(disc<1?' <span class="plus">(скидка 20%)</span>':'')+'</div>';
   h += '<div style="margin-top:8px;"><button class="buy" onclick="wholesaleOrder()">🛒 Заказать оптом</button></div></div>';
 
-  // продажа оптом другим
   h += '<div class="panel"><b>Продажа оптом</b><div class="small">Отгрузка товара со склада оптовика в магазин или другим предприятиям.</div>'+
-    '<div style="margin-top:8px;">'+
-    '<button onclick="wholesaleSell()">📤 Продать всё в магазин (по закупочной цене)</button>'+
-    '</div></div>';
+    '<div style="margin-top:8px;"><button onclick="wholesaleSell()">📤 Продать всё в магазин (по закупочной цене)</button></div></div>';
 
   document.getElementById('entBody').innerHTML = h;
 }
@@ -522,8 +499,8 @@ function wholesaleOrder(){
   const disc = cost>=500000?0.8:1;
   cost=Math.round(cost*disc);
   if(cost<=0){ log('⚠️ Корзина пуста.'); save(); render(); return; }
-  if(cost>e.money){ log('⚠️ Не хватает денег.'); save(); render(); return; }
-  e.money -= cost;
+  if(totalHoldingCash()<cost){ log('⚠️ Не хватает денег в холдинге.'); save(); render(); return; }
+  payFromHolding(e, cost);
   e.purAcc += cost;
   for(const k in e.cart){ const n=e.cart[k]; if(n>0){ e.prodStock[k]=(e.prodStock[k]||0)+n; } }
   e.cart={};
@@ -545,7 +522,6 @@ function wholesaleSell(){
   save(); render();
 }
 
-// ---------- Заводы и лесопилка ----------
 function renderFactory(e){
   const isSaw = e.type==='sawmill';
   const recipe = RECIPES[e.type];
@@ -554,14 +530,12 @@ function renderFactory(e){
     '<div class="small">'+ENT_TYPES[e.type].desc+'</div>';
 
   if(!isSaw){
-    // выбор поставщика сырья
     const supOpts = '<option value="raw">Склад сырья (базовая цена)</option>';
     const producers = S.enterprises.filter(x=>['oilfilter','paper','steel','rubber','sawmill'].includes(x.type) && x.id!==e.id);
     let opt = supOpts;
     producers.forEach(f=>{ opt += '<option value="'+f.id+'"'+(e.supplierChoice==f.id?' selected':'')+'>'+ENT_TYPES[f.type].icon+' '+f.title+'</option>'; });
     h += '<div style="margin:8px 0;">Поставщик сырья: <select onchange="S.enterprises['+S.activeEnt+'].supplierChoice=this.value;save();render()">'+opt+'</select></div>';
 
-    // сырьё
     h += '<b>Склад сырья</b><div style="overflow-x:auto;"><table><tr><th>Сырьё</th><th>Остаток</th><th>Заказать</th></tr>';
     const raws = Object.keys(recipe?recipe.need:{});
     raws.forEach(r=>{
@@ -572,12 +546,10 @@ function renderFactory(e){
     });
     h += '</table></div>';
 
-    // закупка сырья
     h += '<div style="margin-top:10px;"><button class="buy" onclick="factoryBuyRaw()">🛒 Закупить сырьё</button> '+
       '<span class="small">У производителя — на 40% дешевле при партии от 5 млн ₽.</span></div>';
   }
 
-  // производство
   h += '<hr class="sep"><b>Производство</b>';
   if(isSaw){
     h += '<div class="small">Требуются лесорубы и спецтехника. Лесорубы: '+e.workers+', спецтехника: '+e.equip.tech+' ед.</div>';
@@ -593,7 +565,6 @@ function renderFactory(e){
     h += '<div style="margin-top:8px;"><button class="ok" onclick="produce()" '+(eq>0?'':'disabled')+'>🏭 Произвести партию</button></div>';
   }
 
-  // готовая продукция
   h += '<hr class="sep"><b>Готовая продукция</b><div style="overflow-x:auto;"><table><tr><th>Продукт</th><th>Остаток</th><th>Цена</th></tr>';
   if(isSaw) h += '<tr><td style="text-align:left">Древесина</td><td>'+(e.prodStock['wood']||0)+'</td><td>'+fmt(RAW.wood.m)+' ₽</td></tr>';
   else if(recipe) h += '<tr><td style="text-align:left">'+(RAW[recipe.out]?RAW[recipe.out].n:recipe.out)+'</td><td>'+(e.prodStock[recipe.out]||0)+'</td><td>'+fmt(RAW[recipe.out]?RAW[recipe.out].m:0)+' ₽</td></tr>';
@@ -636,9 +607,10 @@ function factoryBuyRaw(){
       save(); render(); return;
     }
   }
-  if(totalCost>e.money){ log('⚠️ Не хватает денег на сырьё.'); save(); render(); return; }
+  if(totalHoldingCash()<totalCost){ log('⚠️ Не хватает денег на сырьё.'); save(); render(); return; }
 
-  e.money -= totalCost; e.purAcc += totalCost;
+  payFromHolding(e, totalCost);
+  e.purAcc += totalCost;
   for(const r of raws){
     const q=e.cart['raw_'+r]||0;
     if(q>0){ e.rawStock[r]=(e.rawStock[r]||0)+q; }
@@ -654,7 +626,7 @@ function produce(){
   if(isSaw){
     if(e.workers<=0){ log('⚠️ Нужны лесорубы.'); save(); render(); return; }
     if((e.equip.tech||0)<=0){ log('⚠️ Нужна спецтехника.'); save(); render(); return; }
-    const qty = e.workers * 5 * (e.equip.tech>0?1:0);
+    const qty = e.workers * 5;
     e.prodStock['wood'] = (e.prodStock['wood']||0) + qty;
     log('🌲 Лесопилка произвела древесину: +'+qty+' м³.');
     save(); render(); return;
@@ -663,22 +635,18 @@ function produce(){
   if(!recipe){ log('⚠️ Для этого предприятия рецепт не задан.'); save(); render(); return; }
   if((e.equip.conveyor||0)<=0){ log('⚠️ Нужен конвейер.'); save(); render(); return; }
 
-  const batches = e.equip.conveyor; // 1 конвейер = 1 партия
+  const batches = e.equip.conveyor;
   for(let b=0;b<batches;b++){
     let can = true;
     for(const r in recipe.need){ if((e.rawStock[r]||0) < recipe.need[r]){ can=false; break; } }
     if(!can) break;
     for(const r in recipe.need){ e.rawStock[r] -= recipe.need[r]; }
-    const outKey = recipe.out;
-    e.prodStock[outKey] = (e.prodStock[outKey]||0) + recipe.q;
+    e.prodStock[recipe.out] = (e.prodStock[recipe.out]||0) + recipe.q;
   }
   log('🏭 Производство выполнено.');
   save(); render();
 }
 
-// =========================================================
-// ЗАВЕРШЕНИЕ ДНЯ (упрощённо для всех предприятий)
-// =========================================================
 function endDay(){
   S.enterprises.forEach(e=>{
     if(e.type==='shop') endDayShop(e);
@@ -771,177 +739,102 @@ function endDayFactory(e){
   log('— '+dstr(S.day)+': '+e.title+' — произведено '+prodQty+' ед., выручка '+fmt(rev)+' ₽, прибыль '+(profit>=0?'+':'−')+fmt(Math.abs(profit))+' ₽');
 }
 
-function endDayShop(e){
-  // приход товара
-  e.cats.forEach((c,ix)=>{
-    c.pend = c.pend.filter(p=>{ p.d--; if(p.d<=0){ c.stock+=p.q; return false; } return true; });
-  });
-
-  // продажи
-  let rev=0;
-  e.cats.forEach((c,i)=>{
-    const sold = Math.min(c.stock, Math.floor(ITEMS[i].d*(0.8+Math.random()*0.4)));
-    c.stock -= sold; c.soldYesterday=sold;
-    rev += sold*c.price;
-  });
-
-  const sal = e.sellers*1800 + e.keepers*1500 + e.suppliers*2000;
-  const rent = e.area*400;
-  const ads = e.ads;
-  const tax = rev*0.06;
-  const profit = rev - sal - rent - ads - tax - e.hireAcc - e.expAcc;
-
-  e.money += profit;
-  e.history.push({d:S.day, rev, pur:e.purAcc, sal, rent, ads, tax, interest:0, hire:e.hireAcc, exp:e.expAcc, profit});
-  e.hireAcc=0; e.expAcc=0; e.revAcc=0; e.purAcc=0;
-
-  log('— '+dstr(S.day)+': магазин — выручка '+fmt(rev)+' ₽, прибыль '+(profit>=0?'+':'−')+fmt(Math.abs(profit))+' ₽');
-}
-
-function endDayShop(e){
-  // приход
-  e.cats.forEach((c,ix)=>{
-    c.pend = c.pend.filter(p=>{ p.d--; if(p.d<=0){ c.stock+=p.q; return false; } return true; });
-  });
-  // продажи (упрощённо)
-  let rev=0;
-  e.cats.forEach((c,i)=>{
-    const sold = Math.min(c.stock, Math.floor(ITEMS[i].d*(0.8+Math.random()*0.4)));
-    c.stock -= sold; c.soldYesterday=sold;
-    rev += sold*c.price;
-  });
-  const sal = e.sellers*1800 + e.keepers*1500 + e.suppliers*2000;
-  const rent = e.area*400;
-  const tax = rev*0.06;
-  const profit = rev - sal - rent - e.ads - tax;
-  e.money += profit;
-  e.history.push({d:S.day, rev, pur:0, sal, rent, ads:e.ads, tax, interest:0, hire:e.hireAcc, exp:e.expAcc, profit});
-  e.hireAcc=0; e.expAcc=0; e.revAcc=0; e.purAcc=0;
-  log('— '+dstr(S.day)+': выручка '+fmt(rev)+' ₽, прибыль '+(profit>=0?'+':'−')+fmt(Math.abs(profit))+' ₽');
-}
-function endDayWholesale(e){
-  // опт: продаём то, что есть, по оптовой цене (0.7 от рынка)
-  let rev=0;
-  for(const k in e.prodStock){
-    const n = e.prodStock[k]||0;
-    if(n>0){
-      const price = Math.round(ITEMS[k].m*0.7);
-      rev += n*price;
-      e.prodStock[k]=0;
-    }
-  }
-  const sal = e.workers*1500;
-  const rent = e.area*400;
-  const tax = rev*0.06;
-  const profit = rev - sal - rent - tax - e.hireAcc - e.expAcc;
-
-  e.money += profit;
-  e.history.push({d:S.day, rev, pur:e.purAcc, sal, rent, ads:0, tax, interest:0, hire:e.hireAcc, exp:e.expAcc, profit});
-  e.hireAcc=0; e.expAcc=0; e.revAcc=0; e.purAcc=0;
-
-  log('— '+dstr(S.day)+': опт — выручка '+fmt(rev)+' ₽, прибыль '+(profit>=0?'+':'−')+fmt(Math.abs(profit))+' ₽');
-}
-
-function endDayFactory(e){
-  const isSaw = e.type==='sawmill';
-  let rev=0, prodQty=0;
-
-  if(isSaw){
-    // лесопилка: производим древесину, если есть лесорубы и техника
-    if(e.workers>0 && (e.equip.tech||0)>0){
-      const qty = e.workers*5;
-      e.prodStock['wood'] = (e.prodStock['wood']||0) + qty;
-      prodQty = qty;
-    }
-    // продаём всю древесину по рыночной цене
-    const n = e.prodStock['wood']||0;
-    if(n>0){ rev += n*RAW.wood.m; e.prodStock['wood']=0; }
-  } else {
-    // завод: производим партии по числу конвейеров
-    const recipe = RECIPES[e.type];
-    if(recipe && (e.equip.conveyor||0)>0){
-      const batches = e.equip.conveyor;
-      for(let b=0;b<batches;b++){
-        let can = true;
-        for(const r in recipe.need){
-          if((e.rawStock[r]||0) < recipe.need[r]){ can=false; break; }
-        }
-        if(!can) break;
-        for(const r in recipe.need){ e.rawStock[r] -= recipe.need[r]; }
-        e.prodStock[recipe.out] = (e.prodStock[recipe.out]||0) + recipe.q;
-        prodQty += recipe.q;
-      }
-    }
-    // продаём всю готовую продукцию по рыночной цене
-    if(recipe){
-      const n = e.prodStock[recipe.out]||0;
-      if(n>0){
-        const price = RAW[recipe.out]?RAW[recipe.out].m:ITEMS[0].m;
-        rev += n*price;
-        e.prodStock[recipe.out]=0;
-      }
-    }
-  }
-
-  const sal = e.workers*1800;
-  const rent = e.area*400;
-  const tax = rev*0.06;
-  const profit = rev - sal - rent - tax - e.hireAcc - e.expAcc;
-
-  e.money += profit;
-  e.history.push({d:S.day, rev, pur:e.purAcc, sal, rent, ads:0, tax, interest:0, hire:e.hireAcc, exp:e.expAcc, profit});
-  e.hireAcc=0; e.expAcc=0; e.revAcc=0; e.purAcc=0;
-
-  log('— '+dstr(S.day)+': '+e.title+' — произведено '+prodQty+' ед., выручка '+fmt(rev)+' ₽, прибыль '+(profit>=0?'+':'−')+fmt(Math.abs(profit))+' ₽');
-}  
-
-// =========================================================
-// РАЗВИТИЕ
-// =========================================================
 function renderDev(){
   const e = S.enterprises[S.activeEnt];
   if(!e){ document.getElementById('devbox').innerHTML='<div class="small">Выберите предприятие во вкладке «Холдинг».</div>'; return; }
-  let h = '<b>'+ENT_TYPES[e.type].icon+' '+e.title+' — развитие</b><hr class="sep">';
+  const cash = totalHoldingCash();
+  let h = '<b>'+ENT_TYPES[e.type].icon+' '+e.title+' — развитие</b>'+
+    '<div class="small">Общая касса холдинга: '+fmt(cash)+' ₽. Все покупки списываются с холдинга.</div><hr class="sep">';
   if(e.type==='shop'){
     h += '<b>Продавец — 25 000 ₽</b><br><span class="small">+40 к обслуживаемым продажам. Нанято: '+e.sellers+' / '+maxSellers(e)+'</span><br>'+
-      '<button onclick="hire(\'seller\')" '+(e.sellers>=maxSellers(e)||e.money<25000?'disabled':'')+'>Нанять продавца</button><hr class="sep">'+
+      '<button onclick="hire(\'seller\')" '+(e.sellers>=maxSellers(e)||cash<25000?'disabled':'')+'>Нанять продавца</button><hr class="sep">'+
       '<b>Кладовщик — 20 000 ₽</b><br><span class="small">+60 к вместимости. Нанято: '+e.keepers+' / '+maxKeepers(e)+'</span><br>'+
-      '<button onclick="hire(\'keeper\')" '+(e.keepers>=maxKeepers(e)||e.money<20000?'disabled':'')+'>Нанять кладовщика</button><hr class="sep">'+
+      '<button onclick="hire(\'keeper\')" '+(e.keepers>=maxKeepers(e)||cash<20000?'disabled':'')+'>Нанять кладовщика</button><hr class="sep">'+
       '<b>Снабженец — 30 000 ₽</b><br><span class="small">Открывает вкладку «Снабжение».</span><br>'+
-      (e.suppliers?'<span class="plus">✔ Работает</span>':'<button onclick="hire(\'supply\')" '+(e.area<=6||e.money<30000?'disabled':'')+'>Нанять снабженца</button>')+
+      (e.suppliers?'<span class="plus">✔ Работает</span>':'<button onclick="hire(\'supply\')" '+(e.area<=6||cash<30000?'disabled':'')+'>Нанять снабженца</button>')+
       '<hr class="sep"><b>Расширение площади — 40 000 ₽</b><br><span class="small">+2 м², +40 вместимости, лимиты персонала.</span><br>'+
-      '<button onclick="expand()" '+(e.money<40000?'disabled':'')+'>🏗 Расширить</button><hr class="sep">'+
+      '<button onclick="expand()" '+(cash<40000?'disabled':'')+'>🏗 Расширить</button><hr class="sep">'+
       '<b>Реклама на день</b><br><input type="number" min="0" step="500" value="'+e.ads+'" onchange="S.enterprises['+S.activeEnt+'].ads=this.valueAsNumber||0;save()"> ₽';
   } else if(e.type==='sawmill'){
     h += '<b>Лесоруб — 18 000 ₽</b><br><span class="small">Производит 5 м³ древесины в день. Нанято: '+e.workers+'</span><br>'+
-      '<button onclick="hireWorker()" '+(e.money<18000?'disabled':'')+'>Нанять лесоруба</button><hr class="sep">'+
+      '<button onclick="hireWorker()" '+(cash<18000?'disabled':'')+'>Нанять лесоруба</button><hr class="sep">'+
       '<b>Спецтехника — 120 000 ₽</b><br><span class="small">Нужна для работы лесопилки. Куплено: '+e.equip.tech+'</span><br>'+
-      '<button onclick="buyTech()" '+(e.money<120000?'disabled':'')+'>Купить спецтехнику</button>';
+      '<button onclick="buyTech()" '+(cash<120000?'disabled':'')+'>Купить спецтехнику</button>';
+  } else if(e.type==='wholesale'){
+    h += '<b>Грузчик — 18 000 ₽</b><br><span class="small">Обслуживает отгрузки. Нанято: '+e.workers+'</span><br>'+
+      '<button onclick="hireWorker()" '+(cash<18000?'disabled':'')+'>Нанять грузчика</button><hr class="sep">'+
+      '<b>Погрузчик — 120 000 ₽</b><br><span class="small">Ускоряет отгрузки. Куплено: '+e.equip.tech+'</span><br>'+
+      '<button onclick="buyTech()" '+(cash<120000?'disabled':'')+'>Купить погрузчик</button>';
   } else {
     h += '<b>Конвейер — 150 000 ₽</b><br><span class="small">1 конвейер = 1 партия продукции за цикл. Куплено: '+e.equip.conveyor+'</span><br>'+
-      '<button onclick="buyConveyor()" '+(e.money<150000?'disabled':'')+'>Купить конвейер</button><hr class="sep">'+
+      '<button onclick="buyConveyor()" '+(cash<150000?'disabled':'')+'>Купить конвейер</button><hr class="sep">'+
       '<b>Рабочий — 20 000 ₽</b><br><span class="small">Обслуживает оборудование. Нанято: '+e.workers+'</span><br>'+
-      '<button onclick="hireWorker()" '+(e.money<20000?'disabled':'')+'>Нанять рабочего</button>';
+      '<button onclick="hireWorker()" '+(cash<20000?'disabled':'')+'>Нанять рабочего</button>';
   }
   document.getElementById('devbox').innerHTML = h;
 }
 
 function hire(k){
   const e = S.enterprises[S.activeEnt];
-  if(k==='seller'){ if(e.money<25000)return; e.money-=25000; e.sellers++; e.hireAcc+=25000; }
-  if(k==='keeper'){ if(e.money<20000)return; e.money-=20000; e.keepers++; e.hireAcc+=20000; }
-  if(k==='supply'){ if(e.money<30000)return; e.money-=30000; e.suppliers++; e.hireAcc+=30000; }
+  const cost = k==='seller'?25000 : k==='keeper'?20000 : k==='supply'?30000 : 0;
+  if(!cost) return;
+  if(totalHoldingCash()<cost){ log('⚠️ Не хватает денег в холдинге.'); save(); render(); return; }
+  payFromHolding(e, cost);
+  if(k==='seller') e.sellers++;
+  if(k==='keeper') e.keepers++;
+  if(k==='supply') e.suppliers++;
+  e.hireAcc += cost;
   save(); render();
 }
-function hireWorker(){ const e=S.enterprises[S.activeEnt]; if(e.money<18000)return; e.money-=18000; e.workers++; e.hireAcc+=18000; save(); render(); }
-function buyTech(){ const e=S.enterprises[S.activeEnt]; if(e.money<120000)return; e.money-=120000; e.equip.tech++; e.expAcc+=120000; save(); render(); }
-function buyConveyor(){ const e=S.enterprises[S.activeEnt]; if(e.money<150000)return; e.money-=150000; e.equip.conveyor++; e.expAcc+=150000; save(); render(); }
-function expand(){ const e=S.enterprises[S.activeEnt]; if(e.money<40000)return; e.money-=40000; e.area+=2; e.expAcc+=40000; save(); render(); }
-function applyPricePct(){ const pct=Math.max(-50,Math.min(200,document.getElementById('pricePct').valueAsNumber||0)); S.pricePct=pct; const e=S.enterprises[S.activeEnt]; e.cats.forEach((c,i)=>c.price=Math.max(1,Math.round(ITEMS[i].m*(1+pct/100)))); save(); render(); }
 
-// =========================================================
-// ОТЧЁТЫ
-// =========================================================
+function hireWorker(){
+  const e = S.enterprises[S.activeEnt];
+  const cost = e.type==='sawmill'?18000:20000;
+  if(totalHoldingCash()<cost){ log('⚠️ Не хватает денег в холдинге.'); save(); render(); return; }
+  payFromHolding(e, cost);
+  e.workers++;
+  e.hireAcc += cost;
+  save(); render();
+}
+
+function buyTech(){
+  const e = S.enterprises[S.activeEnt];
+  const cost = 120000;
+  if(totalHoldingCash()<cost){ log('⚠️ Не хватает денег в холдинге.'); save(); render(); return; }
+  payFromHolding(e, cost);
+  e.equip.tech++;
+  e.expAcc += cost;
+  save(); render();
+}
+
+function buyConveyor(){
+  const e = S.enterprises[S.activeEnt];
+  const cost = 150000;
+  if(totalHoldingCash()<cost){ log('⚠️ Не хватает денег в холдинге.'); save(); render(); return; }
+  payFromHolding(e, cost);
+  e.equip.conveyor++;
+  e.expAcc += cost;
+  save(); render();
+}
+
+function expand(){
+  const e = S.enterprises[S.activeEnt];
+  const cost = 40000;
+  if(totalHoldingCash()<cost){ log('⚠️ Не хватает денег в холдинге.'); save(); render(); return; }
+  payFromHolding(e, cost);
+  e.area += 2;
+  e.expAcc += cost;
+  save(); render();
+}
+
+function applyPricePct(){
+  const pct=Math.max(-50,Math.min(200,document.getElementById('pricePct').valueAsNumber||0));
+  S.pricePct=pct;
+  const e=S.enterprises[S.activeEnt];
+  e.cats.forEach((c,i)=>c.price=Math.max(1,Math.round(ITEMS[i].m*(1+pct/100))));
+  save(); render();
+}
+
 function renderRep(){
   const H = S.history||[];
   const days = H.slice(-7).reverse();
@@ -959,7 +852,6 @@ function renderRep(){
   document.getElementById('repsum').innerHTML='';
 }
 
-// запуск
 load(); render();
 </script>
 </body>
