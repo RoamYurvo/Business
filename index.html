@@ -327,7 +327,8 @@ function renderHolding(){
     '<div>📅 <b>'+dstr(S.day)+'</b></div>' +
     '<div>💰 Касса холдинга: <b>'+fmt(t.money)+' ₽</b></div>' +
     '<div>🏢 Предприятий: <b>'+S.enterprises.length+'</b></div>' +
-    '<div>⭐ Ср. репутация: <b>'+Math.round(S.enterprises.reduce((a,e)=>a+(e.rep||0),0)/S.enterprises.length)+'</b></div>';
+    '<div>⭐ Ср. репутация: <b>'+Math.round(S.enterprises.reduce((a,e)=>a+(e.rep||0),0)/S.enterprises.length)+'</b></div>' +
+    '<div style="margin-left:auto;"><button class="ok" style="font-size:15px;padding:10px 20px;" onclick="endDay()">Завершить день</button></div>';
 
   document.getElementById('holdingKpi').innerHTML =
     '<div>Выручка (7 дн.): <b class="plus">'+fmt(t.rev)+' ₽</b></div>' +
@@ -425,7 +426,6 @@ function renderShop(e){
     '<button class="buy" onclick="placeOrder()">🛒 Оформить заказ</button>' +
     '<button onclick="fillCart()">📋 Наполнить по вчерашним продажам</button></div></div>' +
     '<div id="events"></div>' +
-    '<div style="margin-top:16px;text-align:right;"><button class="ok" style="font-size:15px;padding:10px 20px;" onclick="endDay()">Завершить день</button></div>' +
     '<h3>Журнал</h3><div id="log"></div>';
 
   document.getElementById('sup').innerHTML = SUP.map((s,i)=>'<option value="'+i+'"'+(i===e.sup?' selected':'')+'>'+s.n+'</option>').join('');
