@@ -600,7 +600,6 @@ function factoryBuyRaw(){
     ? S.enterprises.find(x=>x.id==+supplier)
     : null;
 
-  // что производит поставщик
   let prodKey = null;
   if(prodEnt){
     if(prodEnt.type==='sawmill') prodKey = 'wood';
@@ -611,9 +610,9 @@ function factoryBuyRaw(){
   }
 
   let totalQty=0;
-  let costFromSupplier=0;   // сумма, которая идёт производителю
-  let costFromRaw=0;        // сумма, которая идёт «складу сырья»
-  let needFromSupplier=0;   // сколько единиц берём у производителя
+  let costFromSupplier=0;
+  let costFromRaw=0;
+  let needFromSupplier=0;
 
   for(const r of raws){
     const q = e.cart['raw_'+r]||0;
@@ -621,24 +620,24 @@ function factoryBuyRaw(){
     totalQty += q;
 
     if(prodEnt && prodKey===r){
-      const price = (RAW[r]?RAW[r].b:1000)*0.6;
+      const price = (RAW[r]?RAW[r].m:1000)*0.6;   // рынок −40%
       costFromSupplier += q*price;
       needFromSupplier += q;
     } else {
-      const price = RAW[r]?RAW[r].b:1000;
+      const price = RAW[r]?RAW[r].m:1000;         // склад сырья — по рынку
       costFromRaw += q*price;
     }
   }
 
   if(totalQty<=0){ log('⚠️ Не указано количество сырья.'); save(); render(); return; }
 
-  // проверка минимальной партии у производителя
+  // минимальная партия у производителя — 5 млн ₽
   if(prodEnt && needFromSupplier>0 && costFromSupplier<5000000){
     log('⚠️ Минимальная партия у производителя — 5 000 000 ₽. Сейчас на '+fmt(costFromSupplier)+' ₽.');
     save(); render(); return;
   }
 
-  // проверка наличия у производителя
+  // наличие у производителя
   if(prodEnt && needFromSupplier>0){
     const have = prodEnt.prodStock[prodKey]||0;
     if(have < needFromSupplier){
@@ -648,26 +647,11 @@ function factoryBuyRaw(){
   }
 
   const totalCost = costFromSupplier + costFromRaw;
-  console.log('DEBUG factoryBuyRaw', {
-    ent: e.title,
-    supplier: e.supplierChoice,
-    prodEnt: prodEnt && prodEnt.title,
-    prodKey,
-    raws,
-    cart: e.cart,
-    totalQty,
-    costFromSupplier,
-    costFromRaw,
-    needFromSupplier,
-    have: (prodEnt && prodKey) ? (prodEnt.prodStock[prodKey]||0) : null,
-    totalCost,
-    holdingCash: totalHoldingCash()
-  });
+  if(totalHoldingCash()<totalCost){ log('⚠️ Не хватает денег на сырьё.'); save(); render(); return; }
 
   payFromHolding(e, totalCost);
   e.purAcc += totalCost;
 
-  // списываем у производителя и переводим ему деньги
   if(prodEnt && needFromSupplier>0){
     prodEnt.prodStock[prodKey] -= needFromSupplier;
     prodEnt.money += Math.round(costFromSupplier);
