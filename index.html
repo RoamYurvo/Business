@@ -553,27 +553,29 @@ function renderFactory(e){
   let h = '<div class="panel"><b>'+ENT_TYPES[e.type].icon+' '+e.title+'</b>'+
     '<div class="small">'+ENT_TYPES[e.type].desc+'</div>';
 
-  // выбор поставщика сырья
-  const supOpts = '<option value="raw">Склад сырья (базовая цена)</option>';
-  const producers = S.enterprises.filter(x=>['oilfilter','paper','steel','rubber','sawmill'].includes(x.type) && x.id!==e.id);
-  let opt = supOpts;
-  producers.forEach(f=>{ opt += '<option value="'+f.id+'"'+(e.supplierChoice==f.id?' selected':'')+'>'+ENT_TYPES[f.type].icon+' '+f.title+'</option>'; });
-  h += '<div style="margin:8px 0;">Поставщик сырья: <select onchange="S.enterprises['+S.activeEnt+'].supplierChoice=this.value;save();render()">'+opt+'</select></div>';
+  if(!isSaw){
+    // выбор поставщика сырья
+    const supOpts = '<option value="raw">Склад сырья (базовая цена)</option>';
+    const producers = S.enterprises.filter(x=>['oilfilter','paper','steel','rubber','sawmill'].includes(x.type) && x.id!==e.id);
+    let opt = supOpts;
+    producers.forEach(f=>{ opt += '<option value="'+f.id+'"'+(e.supplierChoice==f.id?' selected':'')+'>'+ENT_TYPES[f.type].icon+' '+f.title+'</option>'; });
+    h += '<div style="margin:8px 0;">Поставщик сырья: <select onchange="S.enterprises['+S.activeEnt+'].supplierChoice=this.value;save();render()">'+opt+'</select></div>';
 
-  // сырьё
-  h += '<b>Склад сырья</b><div style="overflow-x:auto;"><table><tr><th>Сырьё</th><th>Остаток</th><th>Заказать</th></tr>';
-  const raws = isSaw ? ['labour','tech'] : Object.keys(recipe?recipe.need:{});
-  raws.forEach(r=>{
-    const meta = RAW[r] || (r==='ore'?{n:'Железная руда',unit:'т'}:r==='latex'?{n:'Каучук',unit:'кг'}:{n:r,unit:'ед.'});
-    const st = e.rawStock[r]||0;
-    h += '<tr><td style="text-align:left">'+meta.n+'</td><td>'+st+'</td>'+
-      '<td><input type="number" min="0" value="'+(e.cart['raw_'+r]||0)+'" onchange="S.enterprises['+S.activeEnt+'].cart[\'raw_'+r+'\']=Math.max(0,this.valueAsNumber);render()"></td></tr>';
-  });
-  h += '</table></div>';
+    // сырьё
+    h += '<b>Склад сырья</b><div style="overflow-x:auto;"><table><tr><th>Сырьё</th><th>Остаток</th><th>Заказать</th></tr>';
+    const raws = Object.keys(recipe?recipe.need:{});
+    raws.forEach(r=>{
+      const meta = RAW[r] || (r==='ore'?{n:'Железная руда',unit:'т'}:r==='latex'?{n:'Каучук',unit:'кг'}:{n:r,unit:'ед.'});
+      const st = e.rawStock[r]||0;
+      h += '<tr><td style="text-align:left">'+meta.n+'</td><td>'+st+'</td>'+
+        '<td><input type="number" min="0" value="'+(e.cart['raw_'+r]||0)+'" onchange="S.enterprises['+S.activeEnt+'].cart[\'raw_'+r+'\']=Math.max(0,this.valueAsNumber);render()"></td></tr>';
+    });
+    h += '</table></div>';
 
-  // закупка сырья
-  h += '<div style="margin-top:10px;"><button class="buy" onclick="factoryBuyRaw()">🛒 Закупить сырьё</button> '+
-    '<span class="small">У производителя — на 40% дешевле при партии от 5 млн ₽.</span></div>';
+    // закупка сырья
+    h += '<div style="margin-top:10px;"><button class="buy" onclick="factoryBuyRaw()">🛒 Закупить сырьё</button> '+
+      '<span class="small">У производителя — на 40% дешевле при партии от 5 млн ₽.</span></div>';
+  }
 
   // производство
   h += '<hr class="sep"><b>Производство</b>';
@@ -603,17 +605,9 @@ function renderFactory(e){
 
 function factoryBuyRaw(){
   const e = S.enterprises[S.activeEnt];
-  const isSaw = e.type==='sawmill';
-  const recipe = RECIPES[e.type];
-  const raws = isSaw ? ['labour','tech'] : Object.keys(recipe?recipe.need:{});
-
-  let totalQty=0, totalCost=0;
-  const supplier = e.supplierChoice;
-  let disc = 1;
-  if(supplier && supplier!=='raw'){
-    const f = S.enterprises.find(x=>x.id==+supplier);
-    if(f) disc = 0.6;
-  }
+  if(e.type==='sawmill'){ log('⚠️ Лесопилка не закупает сырьё — нужны лесорубы и спецтехника (вкладка «Развитие»).'); save(); render(); return; }
+  ...
+}
 
   for(const r of raws){
     const q = e.cart['raw_'+r]||0;
