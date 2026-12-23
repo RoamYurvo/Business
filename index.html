@@ -605,8 +605,48 @@ function renderFactory(e){
 
 function factoryBuyRaw(){
   const e = S.enterprises[S.activeEnt];
-  if(e.type==='sawmill'){ log('⚠️ Лесопилка не закупает сырьё — нужны лесорубы и спецтехника (вкладка «Развитие»).'); save(); render(); return; }
-  ...
+  if(e.type==='sawmill'){
+    log('⚠️ Лесопилка не закупает сырьё — нужны лесорубы и спецтехника (вкладка «Развитие»).');
+    save(); render(); return;
+  }
+  const recipe = RECIPES[e.type];
+  const raws = Object.keys(recipe?recipe.need:{});
+
+  let totalQty=0, totalCost=0;
+  const supplier = e.supplierChoice;
+  let disc = 1;
+  if(supplier && supplier!=='raw'){
+    const f = S.enterprises.find(x=>x.id==+supplier);
+    if(f) disc = 0.6;
+  }
+
+  for(const r of raws){
+    const q = e.cart['raw_'+r]||0;
+    if(q>0){
+      const price = RAW[r]?RAW[r].b:1000;
+      let c = q*price*disc;
+      totalCost += c;
+      totalQty += q;
+    }
+  }
+  if(totalQty<=0){ log('⚠️ Не указано количество сырья.'); save(); render(); return; }
+  if(supplier!=='raw'){
+    const f = S.enterprises.find(x=>x.id==+supplier);
+    if(f && totalCost<5000000){
+      log('⚠️ Минимальная партия у производителя — 5 000 000 ₽.');
+      save(); render(); return;
+    }
+  }
+  if(totalCost>e.money){ log('⚠️ Не хватает денег на сырьё.'); save(); render(); return; }
+
+  e.money -= totalCost; e.purAcc += totalCost;
+  for(const r of raws){
+    const q=e.cart['raw_'+r]||0;
+    if(q>0){ e.rawStock[r]=(e.rawStock[r]||0)+q; }
+  }
+  e.cart={};
+  log('🚚 Закуплено сырьё на '+fmt(totalCost)+' ₽.');
+  save(); render();
 }
 
   for(const r of raws){
