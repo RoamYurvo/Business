@@ -462,7 +462,53 @@ function renderShop(e){
   if(e.ws) eh+='<div class="ev">📦 Оптовик предлагает: <b>'+ITEMS[e.ws.i].n+' ×'+e.ws.q+'</b> по '+fmt(e.ws.pr)+' ₽. <button class="ok" onclick="acceptWs()">Продать</button><button class="warn" onclick="declineWs()">Отказать</button></div>';
   document.getElementById('events').innerHTML = eh;
 }
+function placeOrder(){
+  const e = S.enterprises[S.activeEnt];
+  const sup = SUP[e.sup];
+  let cost = 0, vol = 0, any = false;
+  const tmp = {};
+  for(const k in e.cart){
+    let n = Math.floor(e.cart[k]||0);
+    if(n>0){
+      if(n>maxO(e)) n = maxO(e);
+      tmp[k]=n; any=true;
+      cost += n*ITEMS[k].b*sup.k;
+      vol += n*ITEMS[k].v;
+    }
+  }
+  if(!any){ log('⚠️ Корзина пуста.'); save(); render(); return; }
+  if(cost < sup.min){ log('⚠️ Минимальный заказ у этого поставщика — '+fmt(sup.min)+' ₽.'); save(); render(); return; }
+  if(vol > capV(e)-usedV(e)){ log('⚠️ Не хватит места на складе.'); save(); render(); return; }
+  if(totalHoldingCash() < cost){ log('⚠️ Не хватает денег в холдинге.'); save(); render(); return; }
+  payFromHolding(e, cost);
+  e.purAcc += cost;
+  for(const k in tmp) e.cats[k].pend.push({q:tmp[k], d:sup.d});
+  e.cart = {};
+  log('📦 Заказ у «'+sup.n+'» на '+fmt(cost)+' ₽ — придёт через '+sup.d+' дн.');
+  save(); render();
+}
 
+function fillCart(){
+  const e = S.enterprises[S.activeEnt];
+  const sup = SUP[e.sup];
+  let n = 0;
+  e.cats.forEach((c,i)=>{
+    const sl = (c.salesLog||[]).slice(-7);
+    const st = (c.starveLog||[]).slice(-7);
+    let avg = ITEMS[i].d;
+    if(sl.length){
+      let sum = 0;
+      for(let j=0;j<sl.length;j++) sum += st[j] ? ITEMS[i].d : sl[j];
+      avg = sum/sl.length;
+    }
+    const pend = (c.pend||[]).reduce((a,p)=>a+(Number(p.q)||0),0);
+    const q = Math.max(0, Math.ceil(avg*(sup.d+2)) - c.stock - pend);
+    if(q>0){ e.cart[i] = Math.min(q, maxO(e)); n += q; }
+  });
+  if(n>0) log('📋 Корзина наполнена: '+n+' шт.');
+  else log('📋 Заказывать нечего — остатки и «в пути» покрывают запас.');
+  save(); render();
+}
 function renderWholesale(e){
   const factories = S.enterprises.filter(x=>['oilfilter','paper','steel','rubber','sawmill'].includes(x.type));
   let opt = '<option value="raw">Склад сырья (базовая цена)</option>';
