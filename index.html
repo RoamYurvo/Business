@@ -600,7 +600,7 @@ function factoryBuyRaw(){
     ? S.enterprises.find(x=>x.id==+supplier)
     : null;
 
-  // определяем, что именно производит поставщик
+  // что производит поставщик
   let prodKey = null;
   if(prodEnt){
     if(prodEnt.type==='sawmill') prodKey = 'wood';
@@ -610,7 +610,10 @@ function factoryBuyRaw(){
     else if(prodEnt.type==='oilfilter') prodKey = 'oilfilter';
   }
 
-  let totalQty=0, totalCost=0, needFromSupplier=0;
+  let totalQty=0;
+  let costFromSupplier=0;   // сумма, которая идёт производителю
+  let costFromRaw=0;        // сумма, которая идёт «складу сырья»
+  let needFromSupplier=0;   // сколько единиц берём у производителя
 
   for(const r of raws){
     const q = e.cart['raw_'+r]||0;
@@ -618,22 +621,20 @@ function factoryBuyRaw(){
     totalQty += q;
 
     if(prodEnt && prodKey===r){
-      // покупаем у производителя: цена 60% от базовой (скидка 40%)
       const price = (RAW[r]?RAW[r].b:1000)*0.6;
-      totalCost += q*price;
+      costFromSupplier += q*price;
       needFromSupplier += q;
     } else {
-      // склад сырья: базовая цена
       const price = RAW[r]?RAW[r].b:1000;
-      totalCost += q*price;
+      costFromRaw += q*price;
     }
   }
 
   if(totalQty<=0){ log('⚠️ Не указано количество сырья.'); save(); render(); return; }
 
   // проверка минимальной партии у производителя
-  if(prodEnt && needFromSupplier>0 && totalCost<5000000){
-    log('⚠️ Минимальная партия у производителя — 5 000 000 ₽.');
+  if(prodEnt && needFromSupplier>0 && costFromSupplier<5000000){
+    log('⚠️ Минимальная партия у производителя — 5 000 000 ₽. Сейчас на '+fmt(costFromSupplier)+' ₽.');
     save(); render(); return;
   }
 
@@ -646,6 +647,7 @@ function factoryBuyRaw(){
     }
   }
 
+  const totalCost = costFromSupplier + costFromRaw;
   if(totalHoldingCash()<totalCost){ log('⚠️ Не хватает денег на сырьё.'); save(); render(); return; }
 
   payFromHolding(e, totalCost);
@@ -654,10 +656,9 @@ function factoryBuyRaw(){
   // списываем у производителя и переводим ему деньги
   if(prodEnt && needFromSupplier>0){
     prodEnt.prodStock[prodKey] -= needFromSupplier;
-    const paid = Math.round(needFromSupplier * (RAW[prodKey]?RAW[prodKey].b:1000) * 0.6);
-    prodEnt.money += paid;
-    prodEnt.revAcc += paid;
-    log('📥 Завод «'+e.title+'» купил у «'+prodEnt.title+'»: '+needFromSupplier+' ед. на '+fmt(paid)+' ₽.');
+    prodEnt.money += Math.round(costFromSupplier);
+    prodEnt.revAcc += Math.round(costFromSupplier);
+    log('📥 «'+e.title+'» купил у «'+prodEnt.title+'»: '+needFromSupplier+' ед. на '+fmt(costFromSupplier)+' ₽.');
   }
 
   for(const r of raws){
