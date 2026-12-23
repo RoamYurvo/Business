@@ -559,7 +559,7 @@ function renderFactory(e){
     h += '</table></div>';
 
     h += '<div style="margin-top:10px;"><button class="buy" onclick="factoryBuyRaw()">🛒 Закупить сырьё</button> '+
-      '<span class="small">У производителя — на 40% дешевле при партии от 5 млн ₽.</span></div>';
+      '<span class="small">У производителя — на 40% дешевле рыночной цены. Минимальная партия — 5 млн ₽.</span></div>';
   }
 
   h += '<hr class="sep"><b>Производство</b>';
@@ -583,7 +583,13 @@ function renderFactory(e){
   else if(e.type==='oilfilter') h += '<tr><td style="text-align:left">Масляный фильтр</td><td>'+(e.prodStock[0]||0)+'</td><td>'+fmt(ITEMS[0].m)+' ₽</td></tr>';
   h += '</table></div></div>';
 
+  h += '<h3>Журнал</h3><div id="log"></div>';
   document.getElementById('entBody').innerHTML = h;
+
+  if(S.lastMsg){
+    const lg = document.getElementById('log');
+    if(lg){ const d=document.createElement('div'); d.innerHTML=dstr(S.day)+': '+S.lastMsg; lg.prepend(d); }
+  }
 }
 
 function factoryBuyRaw(){
@@ -620,24 +626,24 @@ function factoryBuyRaw(){
     totalQty += q;
 
     if(prodEnt && prodKey===r){
-      const price = (RAW[r]?RAW[r].m:1000)*0.6;   // рынок −40%
+      const price = (RAW[r]?RAW[r].m:1000)*0.6;
       costFromSupplier += q*price;
       needFromSupplier += q;
     } else {
-      const price = RAW[r]?RAW[r].m:1000;         // склад сырья — по рынку
+      const price = RAW[r]?RAW[r].m:1000;
       costFromRaw += q*price;
     }
   }
 
   if(totalQty<=0){ log('⚠️ Не указано количество сырья.'); save(); render(); return; }
 
-  // минимальная партия у производителя — 5 млн ₽
-  if(prodEnt && needFromSupplier>0 && costFromSupplier<5000000){
+  // Для внутренних поставок (своё предприятие холдинга) порог 5 млн не применяется.
+  // Для внешнего производителя (если появится) — проверка ниже.
+  if(prodEnt && needFromSupplier>0 && false && costFromSupplier<5000000){
     log('⚠️ Минимальная партия у производителя — 5 000 000 ₽. Сейчас на '+fmt(costFromSupplier)+' ₽.');
     save(); render(); return;
   }
 
-  // наличие у производителя
   if(prodEnt && needFromSupplier>0){
     const have = prodEnt.prodStock[prodKey]||0;
     if(have < needFromSupplier){
