@@ -565,16 +565,15 @@ function renderFactory(e){
   h += '<hr class="sep"><b>Производство</b>';
   if(isSaw){
     h += '<div class="small">Требуются лесорубы и спецтехника. Лесорубы: '+e.workers+', спецтехника: '+e.equip.tech+' ед.</div>';
-    h += '<div style="margin-top:8px;"><button class="ok" onclick="produce()">🏭 Произвести древесину</button></div>';
+    h += '<div class="small">Производство идёт автоматически в конце дня: '+(e.workers*5)+' м³/день.</div>';
   } else {
     const eq = e.equip.conveyor||0;
-    h += '<div class="small">Конвейер: '+eq+' ед. (нужен 1 на запуск линии).</div>';
+    h += '<div class="small">Конвейер: '+eq+' ед. Производство идёт автоматически в конце дня: до '+eq+' партий/день.</div>';
     if(recipe){
       let needTxt = '';
       for(const r in recipe.need) needTxt += (RAW[r]?RAW[r].n:r)+': '+(e.rawStock[r]||0)+' / '+recipe.need[r]+' на 1 ед. · ';
       h += '<div class="small">'+needTxt+'</div>';
     }
-    h += '<div style="margin-top:8px;"><button class="ok" onclick="produce()" '+(eq>0?'':'disabled')+'>🏭 Произвести партию</button></div>';
   }
 
   h += '<hr class="sep"><b>Готовая продукция</b><div style="overflow-x:auto;"><table><tr><th>Продукт</th><th>Остаток</th><th>Цена</th></tr>';
@@ -674,33 +673,6 @@ function factoryBuyRaw(){
   save(); render();
 }
 
-function produce(){
-  const e = S.enterprises[S.activeEnt];
-  const isSaw = e.type==='sawmill';
-  if(isSaw){
-    if(e.workers<=0){ log('⚠️ Нужны лесорубы.'); save(); render(); return; }
-    if((e.equip.tech||0)<=0){ log('⚠️ Нужна спецтехника.'); save(); render(); return; }
-    const qty = e.workers * 5;
-    e.prodStock['wood'] = (e.prodStock['wood']||0) + qty;
-    log('🌲 Лесопилка произвела древесину: +'+qty+' м³.');
-    save(); render(); return;
-  }
-  const recipe = RECIPES[e.type];
-  if(!recipe){ log('⚠️ Для этого предприятия рецепт не задан.'); save(); render(); return; }
-  if((e.equip.conveyor||0)<=0){ log('⚠️ Нужен конвейер.'); save(); render(); return; }
-
-  const batches = e.equip.conveyor;
-  for(let b=0;b<batches;b++){
-    let can = true;
-    for(const r in recipe.need){ if((e.rawStock[r]||0) < recipe.need[r]){ can=false; break; } }
-    if(!can) break;
-    for(const r in recipe.need){ e.rawStock[r] -= recipe.need[r]; }
-    e.prodStock[recipe.out] = (e.prodStock[recipe.out]||0) + recipe.q;
-  }
-  log('🏭 Производство выполнено.');
-  save(); render();
-}
-
 function endDay(){
   S.enterprises.forEach(e=>{
     if(e.type==='shop') endDayShop(e);
@@ -760,7 +732,7 @@ function endDayFactory(e){
   } else {
     const recipe = RECIPES[e.type];
     if(recipe && (e.equip.conveyor||0)>0){
-      const batches = e.equip.conveyor;
+      const batches = e.equip.conveyor * 2;   // 1 конвейер = 2 партии в день
       for(let b=0;b<batches;b++){
         let can = true;
         for(const r in recipe.need){
