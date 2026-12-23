@@ -130,6 +130,7 @@ function sanitize(){
   });
   S.history = Array.isArray(S.history)?S.history:[];
   S.pricePct = Math.max(-50,Math.min(200,Number(S.pricePct)||0));
+  S.logLines = Array.isArray(S.logLines)?S.logLines:[];
 }
 
 function load(){
@@ -140,6 +141,9 @@ function load(){
 
 function log(t){
   S.lastMsg = t;
+  S.logLines = S.logLines || [];
+  S.logLines.push(dstr(S.day)+': '+t);
+  if(S.logLines.length>100) S.logLines.shift();
   const e = document.getElementById('log');
   if(e){ const d=document.createElement('div'); d.innerHTML=dstr(S.day)+': '+t; e.prepend(d); }
 }
@@ -304,9 +308,14 @@ function renderShop(e){
   let h='<tr><th>Товар</th><th>Объём/шт</th><th>Продано вчера</th><th>Склад</th><th>В пути</th><th>Закупка</th><th>У поставщика</th><th>Рынок</th><th>Моя цена</th><th>Маржа</th><th>В корзину</th></tr>';
   e.cats.forEach((c,i)=>{
     const it=ITEMS[i];
-    const buy = selSup.type==='ent'
-      ? Math.round(it.b * 0.9)
-      : Math.round(it.b * selSup.k);
+    let buy;
+    if(selSup.type==='ent' && selSup.ent){
+      const src = selSup.ent;
+      const market = (src.type==='oilfilter' && i===0) ? ITEMS[0].m : (RAW[i] ? RAW[i].m : ITEMS[i].m);
+      buy = (src.sellPrice && src.sellPrice>0) ? src.sellPrice : market;
+    } else {
+      buy = Math.round(it.b * selSup.k);
+    }
     let have = '—';
     if(selSup.type==='ent' && selSup.ent){
       const src = selSup.ent;
@@ -329,7 +338,14 @@ function renderShop(e){
   for(const k in e.cart){
     const n=e.cart[k];
     if(n>0){
-      const price = (selSup.type==='ent') ? ITEMS[k].b*0.9 : ITEMS[k].b*selSup.k;
+      let price;
+      if(selSup.type==='ent' && selSup.ent){
+        const src = selSup.ent;
+        const market = (src.type==='oilfilter' && +k===0) ? ITEMS[0].m : (RAW[k] ? RAW[k].m : ITEMS[k].m);
+        price = (src.sellPrice && src.sellPrice>0) ? src.sellPrice : market;
+      } else {
+        price = ITEMS[k].b*selSup.k;
+      }
       cost+=n*price; vol+=n*ITEMS[k].v; q+=n;
     }
   }
@@ -344,6 +360,12 @@ function renderShop(e){
   });
   if(e.ws) eh+='<div class="ev">📦 Оптовик предлагает: <b>'+ITEMS[e.ws.i].n+' ×'+e.ws.q+'</b> по '+fmt(e.ws.pr)+' ₽. <button class="ok" onclick="acceptWs()">Продать</button><button class="warn" onclick="declineWs()">Отказать</button></div>';
   document.getElementById('events').innerHTML = eh;
+    const lg = document.getElementById('log');
+  if(lg){
+    S.logLines.slice().reverse().forEach(line=>{
+      const d=document.createElement('div'); d.innerHTML=line; lg.appendChild(d);
+    });
+  }
 }
 function placeOrder(){
   const e = S.enterprises[S.activeEnt];
@@ -356,7 +378,7 @@ function placeOrder(){
     if(n>0){
       if(n>maxO(e)) n = maxO(e);
       tmp[k]=n; any=true;
-      const price = selSup.type==='ent' ? ITEMS[k].b*0.9 : ITEMS[k].b*selSup.k;
+      const price = (selSup.type==='ent') ? 0 : ITEMS[k].b*selSup.k;
       cost += n*price;
       vol += n*ITEMS[k].v;
     }
@@ -365,35 +387,45 @@ function placeOrder(){
   if(selSup.type==='ext' && cost < selSup.min){ log('⚠️ Минимальный заказ у этого поставщика — '+fmt(selSup.min)+' ₽.'); save(); render(); return; }
   if(vol > capV(e)-usedV(e)){ log('⚠️ Не хватит места на складе.'); save(); render(); return; }
 
-  if(selSup.type==='ent'){
-    const src = selSup.ent;
-    if(!src){ log('⚠️ Поставщик не найден — выберите заново.'); save(); render(); return; }
-    const keyFor = (k)=>{
-      if(src.type==='oilfilter' && +k===0) return 'oilfilter';
-      return k;
-    };
-    for(const k in tmp){
-      const key = keyFor(k);
-      const have = src.prodStock[key] || 0;
-      if(have < tmp[k]){
-        log('⚠️ У «'+src.title+'» недостаточно товара «'+ITEMS[k].n+'»: есть '+have+', нужно '+tmp[k]+'.');
-        save(); render(); return;
-      }
+ if(selSup.type==='ent'){
+  const src = selSup.ent;
+  if(!src){ log('⚠️ Поставщик не найден — выберите заново.'); save(); render(); return; }
+  const keyFor = (k)=>{
+    if(src.type==='oilfilter' && +k===0) return 'oilfilter';
+    return k;
+  };
+  // цена = sellPrice поставщика, иначе рыночная
+  const priceFor = (k)=>{
+    const market = (src.type==='oilfilter' && +k===0)
+      ? ITEMS[0].m
+      : (RAW[k] ? RAW[k].m : ITEMS[k].m);
+    return (src.sellPrice && src.sellPrice>0) ? src.sellPrice : market;
+  };
+  for(const k in tmp){
+    const key = keyFor(k);
+    const have = src.prodStock[key] || 0;
+    if(have < tmp[k]){
+      log('⚠️ У «'+src.title+'» недостаточно товара «'+ITEMS[k].n+'»: есть '+have+', нужно '+tmp[k]+'.');
+      save(); render(); return;
     }
-    if(totalHoldingCash() < cost){ log('⚠️ Не хватает денег в холдинге.'); save(); render(); return; }
-    payFromHolding(e, cost);
-    e.purAcc += cost;
-    for(const k in tmp){
-      const key = keyFor(k);
-      src.prodStock[key] -= tmp[k];
-      src.money += Math.round(tmp[k] * ITEMS[k].b * 0.9);
-      src.revAcc += Math.round(tmp[k] * ITEMS[k].b * 0.9);
-      e.cats[k].pend.push({q:tmp[k], d:1});
-    }
-    e.cart = {};
-    log('📦 Заказ у «'+src.title+'» на '+fmt(cost)+' ₽ — придёт завтра.');
-    save(); render(); return;
   }
+  let cost2 = 0;
+  for(const k in tmp) cost2 += tmp[k] * priceFor(k);
+  if(totalHoldingCash() < cost2){ log('⚠️ Не хватает денег в холдинге.'); save(); render(); return; }
+  payFromHolding(e, cost2);
+  e.purAcc += cost2;
+  for(const k in tmp){
+    const key = keyFor(k);
+    const p = priceFor(k);
+    src.prodStock[key] -= tmp[k];
+    src.money += Math.round(tmp[k]*p);
+    src.revAcc += Math.round(tmp[k]*p);
+    e.cats[k].pend.push({q:tmp[k], d:1});
+  }
+  e.cart = {};
+  log('📦 Заказ у «'+src.title+'» на '+fmt(cost2)+' ₽ — придёт завтра.');
+  save(); render(); return;
+}
 
   if(totalHoldingCash() < cost){ log('⚠️ Не хватает денег в холдинге.'); save(); render(); return; }
   payFromHolding(e, cost);
@@ -609,12 +641,14 @@ function renderFactory(e){
 
   h += '<h3>Журнал</h3><div id="log"></div>';
   document.getElementById('entBody').innerHTML = h;
-
-  if(S.lastMsg){
-    const lg = document.getElementById('log');
-    if(lg){ const d=document.createElement('div'); d.innerHTML=dstr(S.day)+': '+S.lastMsg; lg.prepend(d); }
+  const lg = document.getElementById('log');
+  if(lg){
+    S.logLines.slice().reverse().forEach(line=>{
+      const d=document.createElement('div'); d.innerHTML=line; lg.appendChild(d);
+    });
   }
-}  
+}
+
 function setSellPrice(v){
   const e = S.enterprises[S.activeEnt];
   if(!e) return;
@@ -785,7 +819,7 @@ function endDayFactory(e){
       }
     }
   }
-
+  rev += e.revAcc;
   const sal = e.workers*1800;
   const rent = e.area*400;
   const tax = rev*0.06;
