@@ -1096,11 +1096,11 @@ function renderDev(){
   const e = S.enterprises[S.activeEnt];
   if(!e){ document.getElementById('devbox').innerHTML='<div class="small">Выберите предприятие во вкладке «Холдинг».</div>'; return; }
   const cash = totalHoldingCash();
-      const needSellers = Math.max(1, Math.ceil(e.sellers > 0 ? (capS(e)/40) : 1)); // грубая оценка
-    if(e.sellers > 4) h += '<div class="small minus">Продавцов много: '+e.sellers+'. При текущем потоке рекомендуется 2–4 — лишние жгут зарплату ('+fmt(e.sellers*1800)+' ₽/день).</div>';
-  let h = '<b>'+ENT_TYPES[e.type].icon+' '+e.title+' — развитие</b>'+
+        let h = '<b>'+ENT_TYPES[e.type].icon+' '+e.title+' — развитие</b>'+
     '<div class="small">Общая касса холдинга: '+fmt(cash)+' ₽. Все покупки списываются с холдинга.</div><hr class="sep">';
   if(e.type==='shop'){
+    const needSellers = Math.max(1, Math.ceil(e.sellers > 0 ? (capS(e)/40) : 1)); // грубая оценка
+    if(e.sellers > 4) h += '<div class="small minus">Продавцов много: '+e.sellers+'. При текущем потоке рекомендуется 2–4 — лишние жгут зарплату ('+fmt(e.sellers*1800)+' ₽/день).</div>';
         const loc = LOCATIONS[e.loc] || LOCATIONS[0];
     const seg = SEGMENTS[e.seg] || SEGMENTS.middle;
 
