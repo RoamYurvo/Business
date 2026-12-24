@@ -1096,6 +1096,8 @@ function renderDev(){
   const e = S.enterprises[S.activeEnt];
   if(!e){ document.getElementById('devbox').innerHTML='<div class="small">Выберите предприятие во вкладке «Холдинг».</div>'; return; }
   const cash = totalHoldingCash();
+      const needSellers = Math.max(1, Math.ceil(e.sellers > 0 ? (capS(e)/40) : 1)); // грубая оценка
+    if(e.sellers > 4) h += '<div class="small minus">Продавцов много: '+e.sellers+'. При текущем потоке рекомендуется 2–4 — лишние жгут зарплату ('+fmt(e.sellers*1800)+' ₽/день).</div>';
   let h = '<b>'+ENT_TYPES[e.type].icon+' '+e.title+' — развитие</b>'+
     '<div class="small">Общая касса холдинга: '+fmt(cash)+' ₽. Все покупки списываются с холдинга.</div><hr class="sep">';
   if(e.type==='shop'){
@@ -1136,23 +1138,27 @@ function renderDev(){
         '</span><br>';
     });
     h += locHtml + '<hr class="sep">';
-    h += '<b>Продавец — 25 000 ₽</b><br><span class="small">+40 к обслуживаемым продажам. Нанято: '+e.sellers+' / '+maxSellers(e)+'</span><br>'+
-      '<button onclick="hire(\'seller\')" '+(e.sellers>=maxSellers(e)||cash<25000?'disabled':'')+'>Нанять продавца</button><hr class="sep">'+
+        h += '<b>Продавец — 25 000 ₽</b><br><span class="small">+40 к обслуживаемым продажам. Нанято: '+e.sellers+' / '+maxSellers(e)+'</span><br>'+
+      '<button onclick="hire(\'seller\')" '+(e.sellers>=maxSellers(e)||cash<25000?'disabled':'')+'>Нанять продавца</button>'+
+      '<button class="warn" onclick="fireSeller()" '+(e.sellers<=0||cash<12500?'disabled':'')+'>Уволить продавца</button><hr class="sep">'+
       '<b>Кладовщик — 20 000 ₽</b><br><span class="small">+60 к вместимости. Нанято: '+e.keepers+' / '+maxKeepers(e)+'</span><br>'+
-      '<button onclick="hire(\'keeper\')" '+(e.keepers>=maxKeepers(e)||cash<20000?'disabled':'')+'>Нанять кладовщика</button><hr class="sep">'+
+      '<button onclick="hire(\'keeper\')" '+(e.keepers>=maxKeepers(e)||cash<20000?'disabled':'')+'>Нанять кладовщика</button>'+
+      '<button class="warn" onclick="fireKeeper()" '+(e.keepers<=0||cash<10000?'disabled':'')+'>Уволить кладовщика</button><hr class="sep">'+
       '<b>Снабженец — 30 000 ₽</b><br><span class="small">Открывает вкладку «Снабжение».</span><br>'+
-      (e.suppliers?'<span class="plus">✔ Работает</span>':'<button onclick="hire(\'supply\')" '+(e.area<=6||cash<30000?'disabled':'')+'>Нанять снабженца</button>')+
+      (e.suppliers?'<span class="plus">✔ Работает</span> <button class="warn" onclick="fireSupply()" '+(cash<15000?'disabled':'')+'>Уволить снабженца</button>':'<button onclick="hire(\'supply\')" '+(e.area<=6||cash<30000?'disabled':'')+'>Нанять снабженца</button>')+
       '<hr class="sep"><b>Расширение площади — 40 000 ₽</b><br><span class="small">+2 м², +40 вместимости, лимиты персонала.</span><br>'+
       '<button onclick="expand()" '+(cash<40000?'disabled':'')+'>🏗 Расширить</button><hr class="sep">'+
       '<b>Реклама на день</b><br><input type="number" min="0" step="500" value="'+e.ads+'" onchange="S.enterprises['+S.activeEnt+'].ads=this.valueAsNumber||0;save()"> ₽';
   } else if(e.type==='sawmill'){
     h += '<b>Лесоруб — 18 000 ₽</b><br><span class="small">Производит 5 м³ древесины в день. Нанято: '+e.workers+'</span><br>'+
-      '<button onclick="hireWorker()" '+(cash<18000?'disabled':'')+'>Нанять лесоруба</button><hr class="sep">'+
+      '<button onclick="hireWorker()" '+(cash<18000?'disabled':'')+'>Нанять лесоруба</button>'+
+      '<button class="warn" onclick="fireWorker()" '+(e.workers<=0||cash<9000?'disabled':'')+'>Уволить лесоруба</button><hr class="sep">'+
       '<b>Спецтехника — 120 000 ₽</b><br><span class="small">Нужна для работы лесопилки. Куплено: '+e.equip.tech+'</span><br>'+
       '<button onclick="buyTech()" '+(cash<120000?'disabled':'')+'>Купить спецтехнику</button>';
   } else if(e.type==='wholesale'){
     h += '<b>Грузчик — 18 000 ₽</b><br><span class="small">Обслуживает отгрузки. Нанято: '+e.workers+'</span><br>'+
-      '<button onclick="hireWorker()" '+(cash<18000?'disabled':'')+'>Нанять грузчика</button><hr class="sep">'+
+      '<button onclick="hireWorker()" '+(cash<18000?'disabled':'')+'>Нанять грузчика</button>'+
+      '<button class="warn" onclick="fireWorker()" '+(e.workers<=0||cash<10000?'disabled':'')+'>Уволить грузчика</button><hr class="sep">'+
       '<b>Погрузчик — 120 000 ₽</b><br><span class="small">Ускоряет отгрузки. Куплено: '+e.equip.tech+'</span><br>'+
       '<button onclick="buyTech()" '+(cash<120000?'disabled':'')+'>Купить погрузчик</button>';
   } else {
@@ -1161,7 +1167,8 @@ function renderDev(){
     h += '<b>Конвейер — 150 000 ₽</b><br><span class="small">1 конвейер = 200 партий продукции в день. Куплено: '+e.equip.conveyor+'</span><br>'+
       '<button onclick="buyConveyor()" '+(cash<150000?'disabled':'')+'>Купить конвейер</button><hr class="sep">'+
       '<b>Рабочий — 20 000 ₽</b><br><span class="small">Обслуживает оборудование. Нанято: '+e.workers+'</span><br>'+
-      '<button onclick="hireWorker()" '+(cash<20000?'disabled':'')+'>Нанять рабочего</button>';
+      '<button onclick="hireWorker()" '+(cash<20000?'disabled':'')+'>Нанять рабочего</button>'+
+      '<button class="warn" onclick="fireWorker()" '+(e.workers<=0||cash<10000?'disabled':'')+'>Уволить рабочего</button>';
   }
   document.getElementById('devbox').innerHTML = h;
 }
@@ -1233,7 +1240,49 @@ function hireWorker(){
   e.hireAcc += cost;
   save(); render();
 }
+function fireSeller(){
+  const e = S.enterprises[S.activeEnt];
+  if(!e || e.type!=='shop' || e.sellers<=0) return;
+  const cost = 12500; // половина от 25 000
+  if(totalHoldingCash()<cost){ log('⚠️ Не хватает денег на выходное пособие.'); save(); render(); return; }
+  payFromHolding(e, cost);
+  e.sellers--;
+  log('🧑‍💼 Уволен продавец. Осталось: '+e.sellers+'. Выходное пособие '+fmt(cost)+' ₽.');
+  save(); render();
+}
 
+function fireKeeper(){
+  const e = S.enterprises[S.activeEnt];
+  if(!e || e.type!=='shop' || e.keepers<=0) return;
+  const cost = 10000;
+  if(totalHoldingCash()<cost){ log('⚠️ Не хватает денег на выходное пособие.'); save(); render(); return; }
+  payFromHolding(e, cost);
+  e.keepers--;
+  log('📦 Уволен кладовщик. Осталось: '+e.keepers+'. Выходное пособие '+fmt(cost)+' ₽.');
+  save(); render();
+}
+
+function fireSupply(){
+  const e = S.enterprises[S.activeEnt];
+  if(!e || e.type!=='shop' || e.suppliers<=0) return;
+  const cost = 15000;
+  if(totalHoldingCash()<cost){ log('⚠️ Не хватает денег на выходное пособие.'); save(); render(); return; }
+  payFromHolding(e, cost);
+  e.suppliers--;
+  log('🚚 Уволен снабженец. Выходное пособие '+fmt(cost)+' ₽.');
+  save(); render();
+}
+
+function fireWorker(){
+  const e = S.enterprises[S.activeEnt];
+  if(!e || e.workers<=0) return;
+  const cost = (e.type==='sawmill'?9000:10000);
+  if(totalHoldingCash()<cost){ log('⚠️ Не хватает денег на выходное пособие.'); save(); render(); return; }
+  payFromHolding(e, cost);
+  e.workers--;
+  log('👷 Уволен сотрудник. Осталось: '+e.workers+'. Выходное пособие '+fmt(cost)+' ₽.');
+  save(); render();
+}
 function buyTech(){
   const e = S.enterprises[S.activeEnt];
   const cost = 120000;
