@@ -17,6 +17,7 @@ function newEnt(type){
     area: type==='shop' ? 6 : 0,
     sellers:0, keepers:0, suppliers:0, workers:0, tech:0,
     rep: type==='shop' ? 20 : 0,
+    loyalty: type==='shop' ? 50 : 0,
     sup:1, ads:0, depth:7,
     cats: ITEMS.map(c=>({ stock:0, price:c.m, m:c.m, pend:[], soldYesterday:0, salesLog:[], starveLog:[] })),
     rawStock:{}, prodStock:{},
@@ -144,6 +145,7 @@ function sanitize(){
     if(e.sellPrice === undefined) e.sellPrice = 0;
     if(e.loc === undefined) e.loc = 0;
     if(e.seg === undefined) e.seg = 'middle';
+    if(e.loyalty === undefined) e.loyalty = e.type==='shop' ? 50 : 0;
   });
     S.enterprises.forEach(e=>{
     if(typeof e.sup === 'string' && e.sup.indexOf('ent_')===0){
@@ -357,7 +359,7 @@ function renderEnterprise(){
     '<div>💰 <b>'+fmt(e.money)+' ₽</b></div>' +
     (e.type==='shop'?'<div>🏬 <b>'+e.area+' м²</b>, склад: <b>'+Math.round(usedV(e))+' / '+capV(e)+'</b></div>':'') +
     (e.type==='shop'?'<div>📍 <b>'+(LOCATIONS[e.loc]?LOCATIONS[e.loc].n:'Спальный район')+'</b> · сегмент: <b>'+(SEGMENTS[e.seg]?SEGMENTS[e.seg].n:'Средний')+'</b> · поток ×'+(LOCATIONS[e.loc]?LOCATIONS[e.loc].flow:1).toFixed(1)+' · наценка до +'+Math.round(((SEGMENTS[e.seg]?SEGMENTS[e.seg].priceCap:1.4)-1)*100)+'%</div>':'') +
-    '<div>⭐ Репутация: <b>'+Math.round(e.rep||0)+'</b>' +
+        '<div>⭐ Репутация: <b>'+Math.round(e.rep||0)+'</b> · 🤝 Лояльность: <b>'+Math.round(e.loyalty||0)+'</b>' +
       (e.type==='shop'?' <span class="small">(+1/день, если средняя цена продаж ≤ 102% рынка; −1, если &gt; 150%)</span>':'')+
     '</div>' +
     (e.type==='shop'?'':'<div>Автопродажа: <b>'+(e.autoSell?'вкл':'выкл')+'</b> <button onclick="toggleAutoSell()">'+(e.autoSell?'Выключить':'Включить')+'</button></div>') +
@@ -399,8 +401,7 @@ function renderShop(e){
     document.getElementById('pricebar').innerHTML =
     'Установить цены: <input type="number" id="pricePct" step="5" value="'+(S.pricePct||0)+'"> % от рынка ' +
     '<button class="buy" onclick="applyPricePct()">🏷 Применить ко всем</button>' +
-    '<div class="small" style="margin-top:4px;">⭐ Репутация растёт (+1/день), если средняя цена продаж ≤ 102% рынка. Падает (−1), если &gt; 150%.</div>';
-
+        '<div class="small" style="margin-top:4px;">⭐ Репутация растёт (+1/день), если средняя цена продаж ≤ 102% рынка (и +2 при ≤ 90%). Падает (−1), если &gt; 150%. Спрос падает при цене выше рынка: 120% → −12%, 150% → −30%, 200% → −60%.</div>';
   const selSup = getSelectedSupplier(e);
   let h='<tr><th>Товар</th><th>Объём/шт</th><th>Продано вчера</th><th>Склад</th><th>В пути</th><th>Закупка</th><th>У поставщика</th><th>Рынок</th><th>Моя цена</th><th>Маржа</th><th>В корзину</th></tr>';
   e.cats.forEach((c,i)=>{
@@ -946,6 +947,10 @@ function endDay(){
     else endDayFactory(e);
   });
   S.day++;
+    if(S.day % 7 === 0){
+    ITEMS.forEach(it=>{ it.m = Math.round(it.m * (0.93 + Math.random()*0.14)); });
+    log('📈 Рынок пересмотрел цены.');
+  }
   newEvents();
   save(); render();
 }
@@ -958,35 +963,49 @@ function endDayShop(e){
   const loc = LOCATIONS[e.loc] || LOCATIONS[0];
   const seg = SEGMENTS[e.seg] || SEGMENTS.middle;
   const repK = 0.8 + (e.rep||0)/100*0.4;
-  const flowK = loc.flow * seg.flowK * repK;
+  const loyK = 0.8 + (e.loyalty||0)/100*0.4;
+  const flowK = loc.flow * seg.flowK * repK * loyK;
 
-  let rev=0, sumRatio=0, cntSold=0;
+  let rev=0, sumRatio=0, cntSold=0, wantTotal=0, soldTotal=0;
   e.cats.forEach((c,i)=>{
     const maxPrice = Math.round(ITEMS[i].m * seg.priceCap);
     if(c.price > maxPrice) c.price = maxPrice;
 
-    const want = Math.floor(ITEMS[i].d * flowK * (0.8+Math.random()*0.4));
+    const ratio = c.price / ITEMS[i].m;
+    const priceK = ratio <= 1 ? 1.1 - 0.1*ratio : Math.max(0.15, 1.2 - 0.6*(ratio-1));
+    const want = Math.floor(ITEMS[i].d * flowK * priceK * (0.8+Math.random()*0.4));
     const sold = Math.min(c.stock, want);
 
     c.stock -= sold;
     c.soldYesterday = sold;
     rev += sold*c.price;
 
+    wantTotal += want;
+    soldTotal += sold;
     if(sold > 0){
-      sumRatio += c.price / ITEMS[i].m;
+      sumRatio += ratio;
       cntSold++;
     }
   });
 
-  // репутация за честные цены
+  // репутация за цены
   if(cntSold > 0){
-    const ratio = sumRatio / cntSold;
-    if(ratio <= 1.02){
-      e.rep = Math.min(100, (e.rep||0) + 1);
-    } else if(ratio > 1.5){
-      e.rep = Math.max(0, (e.rep||0) - 1);
-    }
+    const avgRatio = sumRatio / cntSold;
+    if(avgRatio <= 0.9) e.rep = Math.min(100, (e.rep||0) + 2);
+    else if(avgRatio <= 1.02) e.rep = Math.min(100, (e.rep||0) + 1);
+    else if(avgRatio > 1.5) e.rep = Math.max(0, (e.rep||0) - 1);
   }
+
+  // лояльность: растёт при честных ценах и выполнении спроса, падает при жадности/дефиците
+  let loyDelta = 0;
+  if(cntSold > 0){
+    const avgRatio = sumRatio / cntSold;
+    if(avgRatio <= 1.02) loyDelta += 1;
+    else if(avgRatio > 1.5) loyDelta -= 2;
+  }
+  if(wantTotal > 0 && soldTotal / wantTotal < 0.7) loyDelta -= 1; // дефицит
+  e.loyalty = Math.max(0, Math.min(100, (e.loyalty||0) + loyDelta));
+
   const sal = e.sellers*1800 + e.keepers*1500 + e.suppliers*2000;
   const rent = e.area*400 + (loc.rent||0);
   const tax = rev*0.06;
@@ -1080,7 +1099,7 @@ function renderDev(){
     h += '<b>Позиционирование</b><br><span class="small">Локация: '+loc.n+' (поток ×'+loc.flow.toFixed(1)+', макс. сегмент: '+segCapName(loc.segCap)+', аренда '+fmt(loc.rent)+' ₽/день)</span><br>'+
       '<span class="small">Сегмент: '+seg.n+' (поток ×'+seg.flowK.toFixed(1)+', наценка до +'+Math.round((seg.priceCap-1)*100)+'%, мин. репутация '+seg.minRep+')</span><br><br>';
     h += '<div class="small">⭐ Репутация: <b>'+Math.round(e.rep||0)+'</b>. Растёт +1/день, если средняя цена продаж ≤ 102% рынка; падает −1 при &gt; 150%.</div><br>';
-    
+
     // сегменты
     let segHtml = '<b>Доступные сегменты</b><br>';
     Object.keys(SEGMENTS).forEach(k=>{
@@ -1152,6 +1171,16 @@ function setSegment(k){
   const loc = LOCATIONS[e.loc]||LOCATIONS[0];
   if((e.rep||0) < s.minRep){ log('⚠️ Не хватает репутации для сегмента «'+s.n+'».'); save(); render(); return; }
   if(segOrder(k) > segOrder(loc.segCap)){ log('⚠️ Локация «'+loc.n+'» не позволяет сегмент «'+s.n+'».'); save(); render(); return; }
+
+  if(k==='premium' || k==='lux'){
+    const expensive = e.cats.filter((c,i)=>ITEMS[i].m >= 3000 && c.stock > 0).length;
+    if(expensive < 2){ log('⚠️ Для сегмента «'+s.n+'» нужно минимум 2 дорогих товара в наличии (≥ 3000 ₽).'); save(); render(); return; }
+  }
+  if(k==='lux'){
+    // люкс требует консультантов — используем sellers как "консультанты" (или добавим отдельно)
+    if(e.sellers < 2){ log('⚠️ Для люкса нужно минимум 2 продавца-консультанта.'); save(); render(); return; }
+  }
+
   e.seg = k;
   log('🏷 Сегмент магазина: '+s.n+'.');
   save(); render();
