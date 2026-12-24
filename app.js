@@ -857,7 +857,6 @@ function endDayShop(e){
   });
 
   const sal = e.sellers*1800 + e.keepers*1500 + e.suppliers*2000;
-  const loc = LOCATIONS[e.loc] || LOCATIONS[0];
   const rent = e.area*400 + (loc.rent||0);
   const tax = rev*0.06;
   const profit = rev - sal - rent - e.ads - tax - e.hireAcc - e.expAcc;
