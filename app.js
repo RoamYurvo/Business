@@ -24,6 +24,8 @@ function newEnt(type){
     supplierChoice:'raw',
     autoSell:true,
     sellPrice:0,
+    loc:0,
+    seg:'middle',
     cart:{}, draft:{}, rec:{}, draftSup:1,
     co:[], ws:null,
     revAcc:0, purAcc:0, hireAcc:0, expAcc:0,
@@ -66,11 +68,21 @@ const capS = e => 10 + e.sellers*40;
 function totalHoldingCash(){
   return S.enterprises.reduce((a,e)=>a+e.money,0);
 }
-function getSupplierList(){
-  const list = SUP.map((s,i)=>({ value:i, label:s.n, type:'ext', ext:s }));
+function getSupplierList(e){
+  const list = [];
+  const seg = (e && SEGMENTS[e.seg]) || SEGMENTS.middle;
+  const allowed = seg.suppliers || [0,1,2];
+
+  allowed.forEach(idx=>{
+    const s = SUP[idx];
+    if(!s) return;
+    list.push({ value:idx, label:s.n, type:'ext', ext:s });
+  });
+
   S.enterprises.forEach(en=>{
     if(en.type==='shop') return;
     if(en.type==='wholesale' || ['oilfilter','paper','steel','rubber','sawmill'].includes(en.type)){
+      // свои предприятия доступны всегда (или тоже по сегменту — на твой вкус)
       list.push({ value:'ent_'+en.id, label:en.title+' (холдинг)', type:'ent', ent:en });
     }
   });
@@ -129,6 +141,8 @@ function sanitize(){
     e.history = Array.isArray(e.history)?e.history:[];
     if(e.autoSell === undefined) e.autoSell = true;
     if(e.sellPrice === undefined) e.sellPrice = 0;
+    if(e.loc === undefined) e.loc = 0;
+    if(e.seg === undefined) e.seg = 'middle';
   });
     S.enterprises.forEach(e=>{
     if(typeof e.sup === 'string' && e.sup.indexOf('ent_')===0){
@@ -341,6 +355,7 @@ function renderEnterprise(){
     '<div>📅 <b>'+dstr(S.day)+'</b></div>' +
     '<div>💰 <b>'+fmt(e.money)+' ₽</b></div>' +
     (e.type==='shop'?'<div>🏬 <b>'+e.area+' м²</b>, склад: <b>'+Math.round(usedV(e))+' / '+capV(e)+'</b></div>':'') +
+    (e.type==='shop'?'<div>📍 <b>'+(LOCATIONS[e.loc]?LOCATIONS[e.loc].n:'Спальный район')+'</b> · сегмент: <b>'+(SEGMENTS[e.seg]?SEGMENTS[e.seg].n:'Средний')+'</b> · поток ×'+(LOCATIONS[e.loc]?LOCATIONS[e.loc].flow:1).toFixed(1)+' · наценка до +'+Math.round(((SEGMENTS[e.seg]?SEGMENTS[e.seg].priceCap:1.4)-1)*100)+'%</div>':'') +
     '<div>⭐ Репутация: <b>'+Math.round(e.rep||0)+'</b></div>' +
     (e.type==='shop'?'':'<div>Автопродажа: <b>'+(e.autoSell?'вкл':'выкл')+'</b> <button onclick="toggleAutoSell()">'+(e.autoSell?'Выключить':'Включить')+'</button></div>') +
     '<button onclick="S.tab=\'holding\';render()">← Назад</button>';
@@ -842,7 +857,8 @@ function endDayShop(e){
   });
 
   const sal = e.sellers*1800 + e.keepers*1500 + e.suppliers*2000;
-  const rent = e.area*400;
+  const loc = LOCATIONS[e.loc] || LOCATIONS[0];
+  const rent = e.area*400 + (loc.rent||0);
   const tax = rev*0.06;
   const profit = rev - sal - rent - e.ads - tax - e.hireAcc - e.expAcc;
   e.money += profit;
@@ -928,6 +944,41 @@ function renderDev(){
   let h = '<b>'+ENT_TYPES[e.type].icon+' '+e.title+' — развитие</b>'+
     '<div class="small">Общая касса холдинга: '+fmt(cash)+' ₽. Все покупки списываются с холдинга.</div><hr class="sep">';
   if(e.type==='shop'){
+        const loc = LOCATIONS[e.loc] || LOCATIONS[0];
+    const seg = SEGMENTS[e.seg] || SEGMENTS.middle;
+
+    h += '<b>Позиционирование</b><br><span class="small">Локация: '+loc.n+' (поток ×'+loc.flow.toFixed(1)+', макс. сегмент: '+segCapName(loc.segCap)+', аренда '+fmt(loc.rent)+' ₽/день)</span><br>'+
+      '<span class="small">Сегмент: '+seg.n+' (поток ×'+seg.flowK.toFixed(1)+', наценка до +'+Math.round((seg.priceCap-1)*100)+'%, мин. репутация '+seg.minRep+')</span><br><br>';
+
+    // сегменты
+    let segHtml = '<b>Доступные сегменты</b><br>';
+    Object.keys(SEGMENTS).forEach(k=>{
+      const s = SEGMENTS[k];
+      const canByRep = (e.rep||0) >= s.minRep;
+      const canByLoc = segOrder(s) <= segOrder(loc.segCap) && segOrder(k) <= segOrder(loc.segCap);
+      const active = e.seg===k;
+      segHtml += '<span class="small">'+(active?'✔ ':'')+'<b>'+s.n+'</b> — реп ≥ '+s.minRep+', поток ×'+s.flowK.toFixed(1)+', наценка +'+Math.round((s.priceCap-1)*100)+'% '+
+        (active?'':'<button onclick="setSegment(\''+k+'\')" '+(canByRep&&canByLoc?'':'disabled')+'>Выбрать</button>')+
+        (!canByRep?' <span class="minus">не хватает репутации</span>':'')+
+        (!canByLoc?' <span class="minus">локация не позволяет</span>':'')+
+        '</span><br>';
+    });
+    h += segHtml + '<br>';
+
+    // локации
+    let locHtml = '<b>Локации</b><br>';
+    LOCATIONS.forEach((l,idx)=>{
+      const active = e.loc===idx;
+      const canRep = (e.rep||0) >= l.minRep;
+      const canCash = totalHoldingCash() >= l.openCost;
+      locHtml += '<span class="small">'+(active?'✔ ':'')+'<b>'+l.n+'</b> — поток ×'+l.flow.toFixed(1)+', аренда '+fmt(l.rent)+' ₽, сегмент до '+segCapName(l.segCap)+', реп ≥ '+l.minRep+
+        (l.openCost?' , переезд '+fmt(l.openCost)+' ₽':'')+' '+
+        (active?'':'<button onclick="moveLocation('+idx+')" '+(canRep&&canCash?'':'disabled')+'>Переехать</button>')+
+        (!canRep?' <span class="minus">мало репутации</span>':'')+
+        (!canCash?' <span class="minus">мало денег</span>':'')+
+        '</span><br>';
+    });
+    h += locHtml + '<hr class="sep">';
     h += '<b>Продавец — 25 000 ₽</b><br><span class="small">+40 к обслуживаемым продажам. Нанято: '+e.sellers+' / '+maxSellers(e)+'</span><br>'+
       '<button onclick="hire(\'seller\')" '+(e.sellers>=maxSellers(e)||cash<25000?'disabled':'')+'>Нанять продавца</button><hr class="sep">'+
       '<b>Кладовщик — 20 000 ₽</b><br><span class="small">+60 к вместимости. Нанято: '+e.keepers+' / '+maxKeepers(e)+'</span><br>'+
@@ -957,7 +1008,37 @@ function renderDev(){
   }
   document.getElementById('devbox').innerHTML = h;
 }
-
+function segOrder(k){
+  return ['budget','middle','premium','lux'].indexOf(k);
+}
+function segCapName(k){
+  return (SEGMENTS[k]&&SEGMENTS[k].n)||k;
+}
+function setSegment(k){
+  const e = S.enterprises[S.activeEnt];
+  if(!e || e.type!=='shop') return;
+  const s = SEGMENTS[k]; if(!s) return;
+  const loc = LOCATIONS[e.loc]||LOCATIONS[0];
+  if((e.rep||0) < s.minRep){ log('⚠️ Не хватает репутации для сегмента «'+s.n+'».'); save(); render(); return; }
+  if(segOrder(k) > segOrder(loc.segCap)){ log('⚠️ Локация «'+loc.n+'» не позволяет сегмент «'+s.n+'».'); save(); render(); return; }
+  e.seg = k;
+  log('🏷 Сегмент магазина: '+s.n+'.');
+  save(); render();
+}
+function moveLocation(idx){
+  const e = S.enterprises[S.activeEnt];
+  if(!e || e.type!=='shop') return;
+  const l = LOCATIONS[idx]; if(!l) return;
+  if(e.loc===idx) return;
+  if((e.rep||0) < l.minRep){ log('⚠️ Не хватает репутации для переезда в «'+l.n+'».'); save(); render(); return; }
+  if(totalHoldingCash() < l.openCost){ log('⚠️ Не хватает денег на переезд (нужно '+fmt(l.openCost)+' ₽).'); save(); render(); return; }
+  if(l.openCost>0) payFromHolding(e, l.openCost);
+  e.loc = idx;
+  // если текущий сегмент выше, чем позволяет новая локация — опускаем
+  if(segOrder(e.seg) > segOrder(l.segCap)) e.seg = l.segCap;
+  log('🚚 Магазин переехал в «'+l.n+'».');
+  save(); render();
+}
 function hire(k){
   const e = S.enterprises[S.activeEnt];
   const cost = k==='seller'?25000 : k==='keeper'?20000 : k==='supply'?30000 : 0;
