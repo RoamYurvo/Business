@@ -837,7 +837,6 @@ e.cats.forEach((c,i)=>{
   if(c.price > maxPrice) c.price = maxPrice; // или просто ограничить продажи
   const want = Math.floor(ITEMS[i].d * flowK * (0.8+Math.random()*0.4));
   const sold = Math.min(c.stock, want);
-  ...
 });
     c.stock -= sold; c.soldYesterday=sold;
     rev += sold*c.price;
