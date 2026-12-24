@@ -988,12 +988,18 @@ function endDayShop(e){
     }
   });
 
-  // репутация за цены
+      // репутация за цены + бонус локации
   if(cntSold > 0){
     const avgRatio = sumRatio / cntSold;
-    if(avgRatio <= 0.9) e.rep = Math.min(100, (e.rep||0) + 2);
-    else if(avgRatio <= 1.02) e.rep = Math.min(100, (e.rep||0) + 1);
-    else if(avgRatio > 1.5) e.rep = Math.max(0, (e.rep||0) - 1);
+    let repDelta = 0;
+    if(avgRatio <= 0.9) repDelta = 2;
+    else if(avgRatio <= 1.02) repDelta = 1;
+    else if(avgRatio > 1.5) repDelta = -1;
+
+    // ТЦ / центр / клуб ускоряют рост репутации (A)
+    if(repDelta > 0 && (e.loc===1 || e.loc===2 || e.loc===3)) repDelta += 1;
+
+    e.rep = Math.max(0, Math.min(100, (e.rep||0) + repDelta));
   }
 
   // лояльность: растёт при честных ценах и выполнении спроса, падает при жадности/дефиците
@@ -1121,7 +1127,8 @@ function renderDev(){
       const active = e.loc===idx;
       const canRep = (e.rep||0) >= l.minRep;
       const canCash = totalHoldingCash() >= l.openCost;
-      locHtml += '<span class="small">'+(active?'✔ ':'')+'<b>'+l.n+'</b> — поток ×'+l.flow.toFixed(1)+', аренда '+fmt(l.rent)+' ₽, сегмент до '+segCapName(l.segCap)+', реп ≥ '+l.minRep+
+      const repBonus = (idx===1 || idx===2 || idx===3) ? ' (+1 к росту репутации/день)' : '';
+      locHtml += '<span class="small">'+(active?'✔ ':'')+'<b>'+l.n+'</b> — поток ×'+l.flow.toFixed(1)+', аренда '+fmt(l.rent)+' ₽, сегмент до '+segCapName(l.segCap)+', реп ≥ '+l.minRep+repBonus+
         (l.openCost?' , переезд '+fmt(l.openCost)+' ₽':'')+' '+
         (active?'':'<button onclick="moveLocation('+idx+')" '+(canRep&&canCash?'':'disabled')+'>Переехать</button>')+
         (!canRep?' <span class="minus">мало репутации</span>':'')+
@@ -1196,7 +1203,12 @@ function moveLocation(idx){
   e.loc = idx;
   // если текущий сегмент выше, чем позволяет новая локация — опускаем
   if(segOrder(e.seg) > segOrder(l.segCap)) e.seg = l.segCap;
-  log('🚚 Магазин переехал в «'+l.n+'».');
+    let note = '';
+  const nextSeg = (l.segCap==='premium') ? SEGMENTS.premium : (l.segCap==='lux' ? SEGMENTS.lux : null);
+  if(nextSeg && (e.rep||0) < nextSeg.minRep){
+    note = ' Следующий сегмент «'+nextSeg.n+'» откроется при репутации '+nextSeg.minRep+' (сейчас '+(e.rep||0)+').';
+  }
+  log('🚚 Магазин переехал в «'+l.n+'».'+note);
   save(); render();
 }
 function hire(k){

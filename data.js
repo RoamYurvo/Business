@@ -77,14 +77,14 @@ const RECIPES = {
 };
 const LOCATIONS = [
   { n:'Спальный район', flow:1.4, segCap:'middle', rent:250,  openCost:0,      minRep:0  },
-  { n:'Торговый центр', flow:1.0, segCap:'premium', rent:600,  openCost:150000, minRep:30 },
-  { n:'Центр города',   flow:0.8, segCap:'lux',     rent:1200, openCost:400000, minRep:60 },
-  { n:'Закрытый клуб',  flow:0.5, segCap:'lux',     rent:2000, openCost:800000, minRep:85 }
+  { n:'Торговый центр', flow:1.15, segCap:'premium', rent:600,  openCost:150000, minRep:30 },
+  { n:'Центр города',   flow:0.9, segCap:'lux',     rent:1200, openCost:400000, minRep:55 },
+  { n:'Закрытый клуб',  flow:0.6, segCap:'lux',     rent:2000, openCost:800000, minRep:80 }
 ];
 
 const SEGMENTS = {
   budget:  { n:'Бюджет',  minRep:0,  flowK:1.5, marginK:0.8, priceCap:1.1, suppliers:[0,1] },
   middle:  { n:'Средний', minRep:20, flowK:1.0, marginK:1.0, priceCap:1.4, suppliers:[0,1,2] },
-  premium: { n:'Премиум', minRep:45, flowK:0.6, marginK:1.3, priceCap:1.8, suppliers:[1,2] },
-  lux:     { n:'Люкс',    minRep:70, flowK:0.3, marginK:1.6, priceCap:2.5, suppliers:[2] }
+  premium: { n:'Премиум', minRep:35, flowK:0.6, marginK:1.3, priceCap:1.8, suppliers:[1,2] },
+  lux:     { n:'Люкс',    minRep:60, flowK:0.3, marginK:1.6, priceCap:2.5, suppliers:[2] }
 };
