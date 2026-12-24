@@ -822,25 +822,25 @@ function endDayShop(e){
   e.cats.forEach((c,ix)=>{
     c.pend = c.pend.filter(p=>{ p.d--; if(p.d<=0){ c.stock+=p.q; return false; } return true; });
   });
+
+  const loc = LOCATIONS[e.loc] || LOCATIONS[0];
+  const seg = SEGMENTS[e.seg] || SEGMENTS.middle;
+  const repK = 0.8 + (e.rep||0)/100*0.4;
+  const flowK = loc.flow * seg.flowK * repK;
+
   let rev=0;
   e.cats.forEach((c,i)=>{
-    const loc = LOCATIONS[e.loc] || LOCATIONS[0];
-const seg = SEGMENTS[e.seg] || SEGMENTS.middle;
+    const maxPrice = Math.round(ITEMS[i].m * seg.priceCap);
+    if(c.price > maxPrice) c.price = maxPrice;
 
-// поток: базовый спрос × сезон × поток локации × поток сегмента × репутация
-const repK = 0.8 + (e.rep||0)/100*0.4; // репутация 0..100 → 0.8..1.2
-const flowK = loc.flow * seg.flowK * repK;
+    const want = Math.floor(ITEMS[i].d * flowK * (0.8+Math.random()*0.4));
+    const sold = Math.min(c.stock, want);
 
-// маржа: цена не выше priceCap × рынок
-e.cats.forEach((c,i)=>{
-  const maxPrice = Math.round(ITEMS[i].m * seg.priceCap);
-  if(c.price > maxPrice) c.price = maxPrice; // или просто ограничить продажи
-  const want = Math.floor(ITEMS[i].d * flowK * (0.8+Math.random()*0.4));
-  const sold = Math.min(c.stock, want);
-});
-    c.stock -= sold; c.soldYesterday=sold;
+    c.stock -= sold;
+    c.soldYesterday = sold;
     rev += sold*c.price;
   });
+
   const sal = e.sellers*1800 + e.keepers*1500 + e.suppliers*2000;
   const rent = e.area*400;
   const tax = rev*0.06;
