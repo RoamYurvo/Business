@@ -138,6 +138,7 @@ function sanitize(){
     e.draft = e.draft||{};
     e.rec = e.rec||{};
     e.co = Array.isArray(e.co)?e.co:[];
+    if(e.ws === undefined) e.ws = null;
     e.history = Array.isArray(e.history)?e.history:[];
     if(e.autoSell === undefined) e.autoSell = true;
     if(e.sellPrice === undefined) e.sellPrice = 0;
@@ -356,7 +357,9 @@ function renderEnterprise(){
     '<div>💰 <b>'+fmt(e.money)+' ₽</b></div>' +
     (e.type==='shop'?'<div>🏬 <b>'+e.area+' м²</b>, склад: <b>'+Math.round(usedV(e))+' / '+capV(e)+'</b></div>':'') +
     (e.type==='shop'?'<div>📍 <b>'+(LOCATIONS[e.loc]?LOCATIONS[e.loc].n:'Спальный район')+'</b> · сегмент: <b>'+(SEGMENTS[e.seg]?SEGMENTS[e.seg].n:'Средний')+'</b> · поток ×'+(LOCATIONS[e.loc]?LOCATIONS[e.loc].flow:1).toFixed(1)+' · наценка до +'+Math.round(((SEGMENTS[e.seg]?SEGMENTS[e.seg].priceCap:1.4)-1)*100)+'%</div>':'') +
-    '<div>⭐ Репутация: <b>'+Math.round(e.rep||0)+'</b></div>' +
+    '<div>⭐ Репутация: <b>'+Math.round(e.rep||0)+'</b>' +
+      (e.type==='shop'?' <span class="small">(+1/день, если средняя цена продаж ≤ 102% рынка; −1, если &gt; 150%)</span>':'')+
+    '</div>' +
     (e.type==='shop'?'':'<div>Автопродажа: <b>'+(e.autoSell?'вкл':'выкл')+'</b> <button onclick="toggleAutoSell()">'+(e.autoSell?'Выключить':'Включить')+'</button></div>') +
     '<button onclick="S.tab=\'holding\';render()">← Назад</button>';
 
@@ -393,9 +396,10 @@ function renderShop(e){
   const supList = getSupplierList();
   const curVal = String(e.sup);
   document.getElementById('sup').innerHTML = supList.map(s=>'<option value="'+s.value+'"'+(String(s.value)===curVal?' selected':'')+'>'+s.label+'</option>').join('');
-  document.getElementById('pricebar').innerHTML =
+    document.getElementById('pricebar').innerHTML =
     'Установить цены: <input type="number" id="pricePct" step="5" value="'+(S.pricePct||0)+'"> % от рынка ' +
-    '<button class="buy" onclick="applyPricePct()">🏷 Применить ко всем</button>';
+    '<button class="buy" onclick="applyPricePct()">🏷 Применить ко всем</button>' +
+    '<div class="small" style="margin-top:4px;">⭐ Репутация растёт (+1/день), если средняя цена продаж ≤ 102% рынка. Падает (−1), если &gt; 150%.</div>';
 
   const selSup = getSelectedSupplier(e);
   let h='<tr><th>Товар</th><th>Объём/шт</th><th>Продано вчера</th><th>Склад</th><th>В пути</th><th>Закупка</th><th>У поставщика</th><th>Рынок</th><th>Моя цена</th><th>Маржа</th><th>В корзину</th></tr>';
@@ -459,6 +463,118 @@ function renderShop(e){
       const d=document.createElement('div'); d.innerHTML=line; lg.appendChild(d);
     });
   }
+}
+function newEvents(){
+  // чистим просроченные предложения и оптовика
+  S.enterprises.forEach(e=>{
+    if(e.type!=='shop') return;
+    e.co = (e.co||[]).filter(o=>{
+      if(o.st==='offer' && S.day > o.created + 1){ log('😕 Клиент не дождался ответа и ушёл.'); return false; }
+      return true;
+    });
+    if(e.ws && S.day > e.ws.exp){ e.ws = null; log('Оптовик ушёл к конкурентам.'); }
+  });
+
+  const shop = shopEnt();
+  if(!shop) return;
+
+  if((shop.co||[]).length < 3 && Math.random() < 0.5){
+    const i = Math.floor(Math.random()*ITEMS.length);
+    const q = 1 + Math.floor(Math.random()*5);
+    shop.co.push({
+      i, q,
+      pr: Math.round(ITEMS[i].m * (1.12 + Math.random()*0.18)),
+      dl: S.day + 3 + Math.floor(Math.random()*4),
+      st: 'offer',
+      created: S.day,
+      dep: 0
+    });
+  }
+
+  if(!shop.ws && Math.random() < 0.3){
+    const i = Math.floor(Math.random()*ITEMS.length);
+    shop.ws = {
+      i,
+      q: 5 + Math.floor(Math.random()*15),
+      pr: Math.round(ITEMS[i].b * 1.18),
+      exp: S.day + 2
+    };
+  }
+}
+
+function acceptCo(ix){
+  const shop = shopEnt();
+  if(!shop) return;
+  const o = shop.co[ix];
+  if(!o) return;
+  const it = ITEMS[o.i];
+
+  if(shop.cats[o.i].stock >= o.q){
+    shop.cats[o.i].stock -= o.q;
+    const total = o.q * o.pr;
+    shop.money += total;
+    shop.revAcc += total;
+    shop.rep = Math.min(100, (shop.rep||0) + 2);
+    shop.co.splice(ix, 1);
+    log('🤝 Продали клиенту со склада: '+it.n+' ×'+o.q+' за '+fmt(total)+' ₽. Репутация +2.');
+    save(); render(); return;
+  }
+
+  // если на складе нет — оформляем предзаказ через поставщика
+  const wait = o.dl - S.day;
+  let supIdx = -1;
+  for(let s = 2; s >= 0; s--){
+    if(SUP[s].d <= wait) supIdx = s;
+  }
+  if(supIdx < 0){
+    log('⚠️ Клиент ждёт слишком мало — поставщик не успеет. Отказ.');
+    save(); render(); return;
+  }
+  const cost = Math.round(o.q * it.b * SUP[supIdx].k);
+  const dep = Math.round(o.q * o.pr * 0.3);
+  if(totalHoldingCash() < cost - dep){ log('⚠️ Не хватает денег на предзаказ.'); save(); render(); return; }
+  payFromHolding(shop, cost - dep);
+  shop.money += dep;
+  shop.purAcc += cost;
+  shop.cats[o.i].pend.push({q:o.q, d:SUP[supIdx].d});
+  o.st = 'wait';
+  o.dep = dep;
+  log('🤝 Предзаказ принят. Депозит +'+fmt(dep)+' ₽, закупка «'+SUP[supIdx].n+'» за '+fmt(cost)+' ₽.');
+  save(); render();
+}
+
+function declineCo(ix){
+  const shop = shopEnt();
+  if(!shop) return;
+  shop.co.splice(ix, 1);
+  log('Клиент ушёл без покупки.');
+  save(); render();
+}
+
+function acceptWs(){
+  const shop = shopEnt();
+  if(!shop || !shop.ws) return;
+  const w = shop.ws;
+  if(shop.cats[w.i].stock >= w.q){
+    shop.cats[w.i].stock -= w.q;
+    const total = w.q * w.pr;
+    shop.money += total;
+    shop.revAcc += total;
+    log('📦 Опт: продали '+ITEMS[w.i].n+' ×'+w.q+' за '+fmt(total)+' ₽.');
+    shop.ws = null;
+    save(); render();
+  } else {
+    log('⚠️ На складе меньше, чем хочет оптовик.');
+    save(); render();
+  }
+}
+
+function declineWs(){
+  const shop = shopEnt();
+  if(!shop) return;
+  shop.ws = null;
+  log('Оптовик ушёл.');
+  save(); render();
 }
 function placeOrder(){
   const e = S.enterprises[S.activeEnt];
@@ -830,6 +946,7 @@ function endDay(){
     else endDayFactory(e);
   });
   S.day++;
+  newEvents();
   save(); render();
 }
 
@@ -843,7 +960,7 @@ function endDayShop(e){
   const repK = 0.8 + (e.rep||0)/100*0.4;
   const flowK = loc.flow * seg.flowK * repK;
 
-  let rev=0;
+  let rev=0, sumRatio=0, cntSold=0;
   e.cats.forEach((c,i)=>{
     const maxPrice = Math.round(ITEMS[i].m * seg.priceCap);
     if(c.price > maxPrice) c.price = maxPrice;
@@ -854,8 +971,22 @@ function endDayShop(e){
     c.stock -= sold;
     c.soldYesterday = sold;
     rev += sold*c.price;
+
+    if(sold > 0){
+      sumRatio += c.price / ITEMS[i].m;
+      cntSold++;
+    }
   });
 
+  // репутация за честные цены
+  if(cntSold > 0){
+    const ratio = sumRatio / cntSold;
+    if(ratio <= 1.02){
+      e.rep = Math.min(100, (e.rep||0) + 1);
+    } else if(ratio > 1.5){
+      e.rep = Math.max(0, (e.rep||0) - 1);
+    }
+  }
   const sal = e.sellers*1800 + e.keepers*1500 + e.suppliers*2000;
   const rent = e.area*400 + (loc.rent||0);
   const tax = rev*0.06;
@@ -948,7 +1079,8 @@ function renderDev(){
 
     h += '<b>Позиционирование</b><br><span class="small">Локация: '+loc.n+' (поток ×'+loc.flow.toFixed(1)+', макс. сегмент: '+segCapName(loc.segCap)+', аренда '+fmt(loc.rent)+' ₽/день)</span><br>'+
       '<span class="small">Сегмент: '+seg.n+' (поток ×'+seg.flowK.toFixed(1)+', наценка до +'+Math.round((seg.priceCap-1)*100)+'%, мин. репутация '+seg.minRep+')</span><br><br>';
-
+    h += '<div class="small">⭐ Репутация: <b>'+Math.round(e.rep||0)+'</b>. Растёт +1/день, если средняя цена продаж ≤ 102% рынка; падает −1 при &gt; 150%.</div><br>';
+    
     // сегменты
     let segHtml = '<b>Доступные сегменты</b><br>';
     Object.keys(SEGMENTS).forEach(k=>{
