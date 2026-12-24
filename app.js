@@ -128,6 +128,16 @@ function sanitize(){
     if(e.autoSell === undefined) e.autoSell = true;
     if(e.sellPrice === undefined) e.sellPrice = 0;
   });
+    S.enterprises.forEach(e=>{
+    if(typeof e.sup === 'string' && e.sup.indexOf('ent_')===0){
+      const id = +e.sup.slice(4);
+      if(!S.enterprises.find(x=>x.id===id)) e.sup = 1;
+    }
+    if(e.supplierChoice && e.supplierChoice!=='raw'){
+      const id = +e.supplierChoice;
+      if(!S.enterprises.find(x=>x.id===id)) e.supplierChoice = 'raw';
+    }
+  });
   S.history = Array.isArray(S.history)?S.history:[];
   S.pricePct = Math.max(-50,Math.min(200,Number(S.pricePct)||0));
   S.logLines = Array.isArray(S.logLines)?S.logLines:[];
@@ -204,7 +214,9 @@ function renderHolding(){
       '<div class="small">'+ENT_TYPES[e.type].desc+'</div>' +
       '<div style="margin:8px 0;font-size:13px;">💰 '+fmt(e.money)+' ₽ · ⭐ '+Math.round(e.rep||0)+
       (e.type==='shop'?' · 🏬 '+e.area+' м²':'')+'</div>' +
-      '<button class="ok" onclick="openEnt('+i+')">Провалиться →</button></div>';
+      '<button class="ok" onclick="openEnt('+i+')">Открыть →</button>' +
+      (e.type==='shop' ? '' : ' <button class="danger" onclick="liquidateEnt('+i+')">Ликвидировать</button>') +
+      '</div>';
   });
   document.getElementById('entList').innerHTML = h || '<div class="small">Предприятий пока нет.</div>';
 
@@ -252,7 +264,71 @@ function createEnt(type){
   log('🏢 Открыто предприятие: '+t.title+'. CAPEX '+fmt(t.baseCost)+' ₽ (земля '+fmt(t.land)+', здание '+fmt(t.building)+', разрешения '+fmt(t.permits)+').');
   save(); render();
 }
+function liquidateEnt(i){
+  const e = S.enterprises[i];
+  if(!e) return;
+  if(e.type==='shop'){
+    log('⚠️ Магазин ликвидировать нельзя — это основа холдинга.');
+    save(); render(); return;
+  }
+  if(!confirm('Ликвидировать «'+e.title+'»? Имущество будет продано за 50% стоимости, товар — по закупочной цене.')) return;
 
+  // 1) возврат за имущество: 50% от CAPEX (земля+здание+разрешения)
+  const t = ENT_TYPES[e.type];
+  const salvage = Math.round((t.baseCost || 0) * 0.5);
+
+  // 2) возврат за сырьё и готовую продукцию
+  let rawValue = 0;
+  for(const r in e.rawStock){
+    const q = e.rawStock[r]||0;
+    if(q>0){
+      const price = RAW[r] ? RAW[r].b : 1000;
+      rawValue += q*price;
+    }
+  }
+  let prodValue = 0;
+  for(const k in e.prodStock){
+    const q = e.prodStock[k]||0;
+    if(q>0){
+      const price = ITEMS[k] ? ITEMS[k].b : (RAW[k] ? RAW[k].b : 1000);
+      prodValue += q*price;
+    }
+  }
+  // для магазина (на всякий случай, если когда-то разрешим) — товар на складе
+  let catsValue = 0;
+  if(e.type==='shop'){
+    e.cats.forEach((c,idx)=>{
+      const q = c.stock||0;
+      if(q>0) catsValue += q*ITEMS[idx].b;
+    });
+  }
+
+  const total = salvage + rawValue + prodValue + catsValue;
+
+  // 3) начисляем на счёт предприятия, затем удаляем — общая касса холдинга увидит деньги
+  e.money += total;
+
+  log('🧹 Ликвидировано «'+e.title+'». Возврат: имущество '+fmt(salvage)+' ₽, сырьё '+fmt(rawValue)+' ₽, продукция '+fmt(prodValue)+' ₽. Итого +'+fmt(total)+' ₽.');
+
+  S.enterprises.splice(i, 1);
+
+  // 4) чистим ссылки на удалённое предприятие
+  S.enterprises.forEach(x=>{
+    if(typeof x.sup === 'string' && x.sup.indexOf('ent_')===0){
+      const id = +x.sup.slice(4);
+      if(!S.enterprises.find(y=>y.id===id)) x.sup = 1; // сброс на «База»
+    }
+    if(x.supplierChoice && x.supplierChoice!=='raw'){
+      const id = +x.supplierChoice;
+      if(!S.enterprises.find(y=>y.id===id)) x.supplierChoice = 'raw';
+    }
+  });
+
+  // 5) если активным был удалённый — переключаемся на магазин
+  S.activeEnt = 0;
+  S.tab = 'holding';
+  save(); render();
+}
 function openEnt(i){ S.activeEnt=i; S.tab='enterprise'; save(); render(); }
 
 function renderEnterprise(){
