@@ -1,5 +1,5 @@
 const ITEMS = [
-  { n:'Масляный фильтр',            b:900,  m:2000,  v:0.1,  d:9,   c:'care' },
+  { n:'Масляный фильтр',            b:170,  m:400,  v:0.1,  d:9,   c:'care' },
   { n:'Воздушный фильтр',           b:220,  m:480,  v:0.3,  d:6,   c:'care' },
   { n:'Салонный фильтр',            b:270,  m:600,  v:0.3,  d:4,   c:'care' },
   { n:'Колодки передние (компл.)',  b:810,  m:1500, v:0.7,  d:5,   c:'susp' },
@@ -74,4 +74,17 @@ const RECIPES = {
   paper:     { out:'paper',     q:1, need:{ wood:0.4 },                         eq:'conveyor' },
   steel:     { out:'steel',     q:1, need:{ ore:0.5 },                         eq:'conveyor' },
   rubber:    { out:'rubber',    q:1, need:{ latex:0.3 },                       eq:'conveyor' }
+};
+const LOCATIONS = [
+  { n:'Спальный район', flow:1.4, segCap:'middle', rent:250, openCost:0,      minRep:0  },
+  { n:'Торговый центр', flow:1.0, segCap:'premium', rent:600, openCost:150000, minRep:30 },
+  { n:'Центр города',   flow:0.8, segCap:'lux',     rent:1200, openCost:400000, minRep:60 },
+  { n:'Закрытый клуб',  flow:0.5, segCap:'lux',     rent:2000, openCost:800000, minRep:85 }
+];
+
+const SEGMENTS = {
+  budget:  { n:'Бюджет',   minRep:0,  flowK:1.5, marginK:0.8, priceCap:1.1 },
+  middle:  { n:'Средний',  minRep:20, flowK:1.0, marginK:1.0, priceCap:1.4 },
+  premium: { n:'Премиум',  minRep:45, flowK:0.6, marginK:1.3, priceCap:1.8 },
+  lux:     { n:'Люкс',     minRep:70, flowK:0.3, marginK:1.6, priceCap:2.5 }
 };

@@ -8,6 +8,8 @@ let S = {
 
 function newEnt(type){
   return {
+    loc: 0,          // индекс текущей локации
+    seg: 'middle',   // выбранный сегмент
     id: S.enterprises.length,
     type,
     title: ENT_TYPES[type].title,
@@ -822,7 +824,21 @@ function endDayShop(e){
   });
   let rev=0;
   e.cats.forEach((c,i)=>{
-    const sold = Math.min(c.stock, Math.floor(ITEMS[i].d*(0.8+Math.random()*0.4)));
+    const loc = LOCATIONS[e.loc] || LOCATIONS[0];
+const seg = SEGMENTS[e.seg] || SEGMENTS.middle;
+
+// поток: базовый спрос × сезон × поток локации × поток сегмента × репутация
+const repK = 0.8 + (e.rep||0)/100*0.4; // репутация 0..100 → 0.8..1.2
+const flowK = loc.flow * seg.flowK * repK;
+
+// маржа: цена не выше priceCap × рынок
+e.cats.forEach((c,i)=>{
+  const maxPrice = Math.round(ITEMS[i].m * seg.priceCap);
+  if(c.price > maxPrice) c.price = maxPrice; // или просто ограничить продажи
+  const want = Math.floor(ITEMS[i].d * flowK * (0.8+Math.random()*0.4));
+  const sold = Math.min(c.stock, want);
+  ...
+});
     c.stock -= sold; c.soldYesterday=sold;
     rev += sold*c.price;
   });
