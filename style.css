@@ -39,3 +39,23 @@ button:disabled{background:#c3ccd8;cursor:not-allowed;opacity:.8}
 .kpi{display:flex;gap:16px;flex-wrap:wrap}
 .kpi div{background:var(--panel2);border-radius:8px;padding:8px 12px;font-size:13px}
 .badge{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:2px 9px;font-size:11px;color:var(--muted);margin-left:6px}
+
+/* ---------- Мобильная адаптация ---------- */
+@media (max-width: 760px){
+  body{ padding:10px; }
+  h1{ font-size:18px; }
+  .tabs button{ padding:8px 10px; font-size:12px; }
+  .top{ gap:8px; padding:8px 10px; font-size:12px; }
+  .kpi{ gap:8px; }
+  .kpi div{ padding:6px 8px; font-size:12px; }
+  .card{ padding:10px; }
+  table{ font-size:12px; }
+  th,td{ padding:4px 5px; }
+  input[type=number]{ width:56px; font-size:16px; }
+  select{ font-size:16px; }
+  .grid{ grid-template-columns:1fr; }
+  .panel{ padding:8px 10px; }
+  button{ padding:8px 14px; font-size:14px; min-height:44px; }
+  .tabs button{ min-height:40px; }
+  #log{ max-height:200px; }
+}
